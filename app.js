@@ -294,24 +294,28 @@ function renderRoom() {
   const selectedWildCount = [...selected].filter(id => { const c = cards.get(id); return c && wildRank > 0 && wild(c, wildRank); }).length;
 
   $('#app').innerHTML = `<section class="table-felt"><div class="room-header"><div><div class="eyebrow">PRIVATE CARD TABLE</div><h2>Round ${s.round}${wildRank > 0 ? ` · Wild: ${rankName(wildRank)}` : ''}</h2></div><div class="actions"><span class="pill">${mine ? 'Your turn' : 'Waiting for turn'}</span><button class="utility" id="leave">Leave table</button></div></div>
-  <div class="players">${playerPills(s)}</div><div class="table-center">
-  <div class="pile"><button class="playing back-card" id="draw-deck" ${!(mine && s.phase === 'draw' && s.canDrawDeck) ? 'disabled' : ''}>${backArt()}</button>Draw Pile · ${s.deckCount}</div>
-  <div class="pile"><button class="playing ${cardClass(s.discard)}" id="draw-discard" ${!(mine && s.phase === 'draw' && s.discard) ? 'disabled' : ''}>${cardHTML(s.discard)}</button>Discard Pile · ${s.discardCount ?? (s.discard ? 1 : 0)}</div>
-  <div class="pile"><div class="playing ${s.revealed ? (animateReveal ? 'flip ' : '') + cardClass(s.secret) : 'back-card'}">${s.revealed ? cardHTML(s.secret) : backArt()}</div><div>Secret Joker</div></div></div>
+  <div class="players">${playerPills(s)}</div>
+  <div class="table-center">
+  <div class="pile"><button class="playing back-card ${s.deckCount > 1 ? 'deck-stack' : ''}" id="draw-deck" ${!(mine && s.phase === 'draw' && s.canDrawDeck) ? 'disabled' : ''}>${backArt()}</button><span>Draw Pile · ${s.deckCount}</span></div>
+  <div class="pile"><button class="playing ${cardClass(s.discard)} ${s.discardCount > 1 ? 'deck-stack' : ''}" id="draw-discard" ${!(mine && s.phase === 'draw' && s.discard) ? 'disabled' : ''}>${cardHTML(s.discard)}</button><span>Discard Pile · ${s.discardCount ?? (s.discard ? 1 : 0)}</span></div>
+  <div class="pile"><div class="playing ${s.revealed ? (animateReveal ? 'flip ' : '') + cardClass(s.secret) : 'back-card'}">${s.revealed ? cardHTML(s.secret) : backArt()}</div><span>Secret Joker</span></div></div>
   <div class="panel-heading"><div><h3>Your hand</h3><p class="muted">${can ? 'Select cards to group, reveal or discard.' : mine && s.phase === 'draw' ? 'Draw a card to begin your turn.' : 'Arrange your cards while you wait.'}</p></div>${readyToDeclare ? '<span class="pill ready-pill">✓ 4+3+3+3 Ready</span>' : ''}</div>
   <div class="hand ${animateDeal ? 'dealing' : ''}">${order.map((id, i) => {
     const c = cards.get(id);
     const group = groups.findIndex(g => g.includes(id));
     const isWild = wildRank > 0 && wild(c, wildRank);
     const isPicked = s.picked === id;
-    return `<button draggable="true" data-card="${id}" style="--i:${i}" class="playing ${cardClass(c)} ${selected.has(id) ? 'selected' : ''} ${isWild ? 'wild-card' : ''}" aria-label="${rankName(c.rank)} ${c.suit}${isWild ? ' Wildcard' : ''}${isPicked ? ' Just picked' : ''}">${cardHTML(c)}${isWild ? '<span class="wild-tag" title="Wildcard">★</span>' : ''}${isPicked ? '<span class="picked-tag" title="Cannot discard this turn">NEW</span>' : ''}${group >= 0 ? `<span class="group-tag">${group + 1}</span>` : ''}</button>`;
+    return `<button draggable="true" data-card="${id}" style="--i:${i}" class="playing ${cardClass(c)} ${selected.has(id) ? 'selected' : ''} ${isWild ? 'wild-card' : ''} ${group >= 0 ? 'in-group' : ''}" aria-label="${rankName(c.rank)} ${c.suit}${isWild ? ' Wildcard' : ''}${isPicked ? ' Just picked' : ''}">${cardHTML(c)}${isWild ? '<span class="wild-tag" title="Wildcard">★</span>' : ''}${isPicked ? '<span class="picked-tag" title="Cannot discard this turn">NEW</span>' : ''}${group >= 0 ? `<span class="group-tag">${group + 1}</span>` : ''}</button>`;
   }).join('')}</div>
-  <div class="actions"><button class="utility" id="sort-rank">Sort by rank</button><button class="utility" id="sort-suit">Sort by suit</button><button class="utility" id="left">← Move</button><button class="utility" id="right">Move →</button><button class="utility" id="clear">Clear selection</button></div>
-  <h3 style="margin-top:18px">Set groups · 4 + 3 + 3 + 3</h3><div class="group-grid">${groups.map((g, i) => {
+  <div class="actions"><button class="utility" id="sort-rank">Sort by rank</button><button class="utility" id="sort-suit">Sort by suit</button><button class="utility" id="sort-groups">Sort by groups</button><button class="utility" id="left">← Move</button><button class="utility" id="right">Move →</button><button class="utility" id="clear">Clear selection</button></div>
+  <h3 style="margin-top:18px">Table Melds · 4 + 3 + 3 + 3</h3><div class="group-grid">${groups.map((g, i) => {
     const needLen = i === 0 ? 4 : 3;
     const gCards = mappedGroups[i];
     const st = groupStatus(gCards, needLen, wildRank);
-    return `<button class="group ${st.cls}" data-group="${i}"><span class="group-top"><span>Group ${i + 1} · ${needLen}</span><span class="group-badge">${st.label}</span></span><span class="mini">${gCards.map(c => rankName(c.rank) + c.suit).join(' ') || 'Select cards, then tap'}</span></button>`;
+    return `<button class="group ${st.cls}" data-group="${i}"><span class="group-top"><span>Group ${i + 1} · ${needLen}</span><span class="group-badge">${st.label}</span></span><div class="group-cards">${gCards.length ? gCards.map((c, idx) => {
+      const isWild = wildRank > 0 && wild(c, wildRank);
+      return `<div class="playing mini-card ${cardClass(c)} ${isWild ? 'wild-card' : ''}" style="--gi:${idx}" title="${rankName(c.rank)} ${c.suit}">${cardHTML(c)}${isWild ? '<span class="wild-tag">★</span>' : ''}</div>`;
+    }).join('') : `<div class="group-empty">Select ${needLen} cards, then tap</div>`}</div></button>`;
   }).join('')}</div>
   <div class="actions"><button class="primary" id="discard" ${!can ? 'disabled' : ''}>Discard</button><button class="utility" id="reveal" ${!can || s.revealed ? 'disabled' : ''}>Reveal Secret Joker</button><button class="primary" id="declare" ${!can ? 'disabled' : ''}>Declare / Show${selectedWildCount ? '' : ''}</button></div></section>`;
 
@@ -361,6 +365,12 @@ function renderRoom() {
 
   $('#sort-rank').onclick = () => { order.sort((a, b) => cards.get(a).rank - cards.get(b).rank || cards.get(a).suit.localeCompare(cards.get(b).suit)); renderRoom(); };
   $('#sort-suit').onclick = () => { order.sort((a, b) => cards.get(a).suit.localeCompare(cards.get(b).suit) || cards.get(a).rank - cards.get(b).rank); renderRoom(); };
+  $('#sort-groups').onclick = () => {
+    const grouped = groups.flat();
+    const rest = order.filter(id => !grouped.includes(id));
+    order = [...grouped, ...rest];
+    renderRoom();
+  };
   function move(d) {
     if (selected.size !== 1) return toast('Select one card to move');
     const id = [...selected][0], i = order.indexOf(id), j = i + d;

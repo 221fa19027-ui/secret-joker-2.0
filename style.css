@@ -137,7 +137,7 @@ main{width:min(1120px,calc(100% - 48px))}
 .wild-tag,.picked-tag{position:absolute;top:4px;font:800 10px system-ui;border-radius:6px;padding:1px 4px;z-index:3;pointer-events:none}
 .wild-tag{right:4px;background:#f5d78a;color:#17352c;box-shadow:0 1px 4px #0004}
 .picked-tag{left:4px;background:#28b681;color:#052218}
-.group{display:flex;flex-direction:column;justify-content:space-between;text-align:left;gap:6px}
+.group{display:flex;flex-direction:column;justify-content:space-between;text-align:left;gap:8px}
 .group-top{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;font-weight:700;font-size:13px}
 .group-badge{font-size:11px;padding:2px 7px;border-radius:20px;background:#082c23;border:1px solid #d9b15350;color:var(--muted)}
 .group-pure{border-color:#5cde9e;background:#10443299}.group-pure .group-badge{color:#5cde9e;border-color:#5cde9e80}
@@ -147,3 +147,27 @@ main{width:min(1120px,calc(100% - 48px))}
 .ready-pill{background:#185a3f;border-color:#5cde9e;color:#9ef3c5}
 .rules-list{margin:14px 0 0;padding-left:18px;display:grid;gap:10px;color:#dce8dc;font-size:14px}
 .rules-list strong{color:var(--gold)}
+
+/* Realistic casino felt, 3D card stock, stacked decks & fanned table melds */
+.table-felt{background:radial-gradient(ellipse at 50% 34%,rgba(66,144,109,.48) 0%,transparent 58%),repeating-linear-gradient(45deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,rgba(0,0,0,.025) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,#2c6b50 0%,#123f2f 68%,#0a281e 100%);border:2px solid #8d6e35;box-shadow:inset 0 0 0 5px #0c2b21,inset 0 0 50px rgba(2,16,12,.75),0 22px 48px rgba(0,0,0,.45);border-radius:28px;padding:26px}
+.table-felt:before{inset:10px;border:1px solid rgba(232,191,101,.32);border-radius:20px}
+.pile{display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:600;letter-spacing:.02em}
+.pile .playing{width:76px;height:108px;border-radius:9px}
+.deck-stack{box-shadow:0 2px 0 #d8ccb0,0 4px 0 #17352c,0 5px 0 #c9bc9e,0 7px 0 #132c24,0 8px 0 #b8aa8c,0 14px 24px rgba(2,18,13,.75)!important}
+.deck-stack.back-card{box-shadow:0 2px 0 #1d5742,0 4px 0 #0a241b,0 5px 0 #174937,0 7px 0 #081e16,0 8px 0 #123b2c,0 14px 24px rgba(2,18,13,.75)!important}
+.real-card,.playing{border-radius:9px;background:linear-gradient(155deg,#fffef9 0%,#f7f0dc 62%,#ebe0c2 100%);border:1px solid #cbb279;box-shadow:0 1px 0 #d9ccb0,0 2px 0 #b7a175,0 6px 14px rgba(2,18,13,.58)}
+.playing.in-group{box-shadow:0 1px 0 #d9ccb0,0 2px 0 #b7a175,0 0 0 1px rgba(232,191,101,.55),0 6px 14px rgba(2,18,13,.58)}
+.hand{background:radial-gradient(ellipse at 50% 0%,rgba(12,48,36,.85),rgba(6,28,21,.92));border:1px solid rgba(217,177,83,.28);box-shadow:inset 0 6px 18px rgba(0,0,0,.38);padding:26px 16px 20px;border-radius:18px}
+@media(min-width:761px){.hand .playing{width:78px;height:110px;margin-right:-6px}}
+.group-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.group{min-height:116px;padding:10px 11px;border-style:solid;border-width:1px;border-color:rgba(217,177,83,.38);border-radius:14px;background:radial-gradient(ellipse at 50% 25%,rgba(18,67,50,.85),rgba(7,33,25,.92));box-shadow:inset 0 2px 10px rgba(0,0,0,.32)}
+.group-cards{display:flex;align-items:center;justify-content:center;min-height:70px;width:100%;padding:4px 2px}
+.mini-card{width:46px;height:65px;border-radius:6px;flex:none;margin-left:-16px;transform:rotate(calc((var(--gi,0) - 1) * 3deg));box-shadow:-2px 2px 8px rgba(2,16,12,.55),0 1px 0 #d0be97;pointer-events:none}
+.mini-card:first-child{margin-left:0}
+.group-empty{font-size:12px;color:var(--muted);text-align:center;line-height:1.35;opacity:.85}
+@media(max-width:760px){
+  .table-felt{padding:16px 12px;border-radius:20px}
+  .pile .playing{width:60px;height:85px}
+  .group-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mini-card{width:38px;height:54px;margin-left:-13px}
+}
