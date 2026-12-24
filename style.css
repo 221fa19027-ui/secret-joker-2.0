@@ -184,3 +184,13 @@ main{width:min(1120px,calc(100% - 48px))}
 .hand-block-cards .playing:hover{transform:none!important;z-index:auto}
 .blocked-card{opacity:.95}
 .pill.urgent{background:#5a1d24;border-color:#ff7b86;color:#ffd0d4;animation:pulse 1s infinite}
+.chat-panel{padding:18px 22px;margin-top:18px}
+.chat-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.chat-list{max-height:190px;overflow-y:auto;display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:#08271e;border:1px solid rgba(217,177,83,.25);margin-bottom:10px}
+.chat-msg{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:14px;line-height:1.4}
+.chat-who{color:var(--gold);white-space:nowrap}
+.chat-msg.mine .chat-who{color:#5cde9e}
+.chat-text{color:var(--cream);word-break:break-word;flex:1}
+.chat-time{color:var(--muted);font-size:11px;margin-left:auto}
+.chat-form{display:flex;gap:8px}
+.chat-form input{flex:1}

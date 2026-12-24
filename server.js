@@ -22,7 +22,7 @@ function view(r,p) {
     revealed:r.revealed||false,secret:r.revealed?r.secret:null,discard:r.discard?.at(-1)||null,discardCount:r.discard?.length||0,
     deckCount:r.deck?.length||0,canDrawDeck:!!(r.deck?.length||r.discard?.length>1),
     players:r.players.map(q=>({id:q.id,name:q.name,avatar:q.avatar,count:q.hand.length,total:q.total,out:q.out,online:q.connections.size>0})),
-    me:p.id,hand:p.hand,picked:r.turn===p.id?r.picked:null,summary:r.summary};
+    me:p.id,hand:p.hand,picked:r.turn===p.id?r.picked:null,summary:r.summary,chat:r.chat||[]};
 }
 function broadcast(r) {
   r.updated=Date.now(); r.revision=(r.revision||0)+1;
@@ -57,7 +57,7 @@ return http.createServer(async(req,res)=>{
       if(url.pathname==='/api/create') {
         const p=player(b), max=Number(b.max), limit=Number(b.limit||100);
         if(!Number.isInteger(max)||max<2||max>20||!Number.isInteger(limit)||limit<1||limit>10000) throw Error('Invalid room settings');
-        const r={code:code(),mode:b.mode==='tournament'?'tournament':'normal',max,limit,host:p.id,players:[p],phase:'lobby',round:0,updated:Date.now()};
+        const r={code:code(),mode:b.mode==='tournament'?'tournament':'normal',max,limit,host:p.id,players:[p],phase:'lobby',round:0,chat:[],updated:Date.now()};
         rooms.set(r.code,r); return json(res,200,{token:p.token,state:view(r,p)});
       }
       const r=rooms.get(String(b.code||'').toUpperCase()); if(!r) throw Error('Room not found');
@@ -83,6 +83,13 @@ return http.createServer(async(req,res)=>{
       else if(b.action==='discard') discardCard(r,p,b.id);
       else if(b.action==='reveal') reveal(r,p,b.ids);
       else if(b.action==='declare') declare(r,p,b.id,b.groups);
+      else if(b.action==='chat') {
+        const text=String(b.text||'').trim().slice(0,200);
+        if(!text) throw Error('Enter a message');
+        r.chat??=[];
+        r.chat.push({id:randomUUID(),playerId:p.id,name:p.name,avatar:p.avatar,text,at:Date.now()});
+        if(r.chat.length>50) r.chat=r.chat.slice(-50);
+      }
       else if(b.action==='leave') {
         leaveRoom(r,p);
         for(const res of p.connections) res.end();

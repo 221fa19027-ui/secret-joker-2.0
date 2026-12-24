@@ -119,5 +119,7 @@ test('HTTP create, join, start and private views',async()=>{
     assert.equal(start.state.hand.some(c=>other.state.hand.some(d=>c.id===d.id)),false);
     const bad=await post('action',{code,token:b.token,action:'draw',source:'deck'});assert.equal(bad.status,400);
     const draw=await post('action',{code,token:a.token,action:'draw',source:'deck'});assert.equal(draw.state.hand.length,14);
+    const chat=await post('action',{code,token:a.token,action:'chat',text:'Good luck!'});
+    assert.equal(chat.state.chat.length,1);assert.equal(chat.state.chat[0].name,'Alice');assert.equal(chat.state.chat[0].text,'Good luck!');
   } finally {await new Promise(r=>server.close(r));}
 });

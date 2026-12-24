@@ -266,13 +266,41 @@ const rankName = r => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[r] || r);
 function cardHTML(c) { return c ? faceArt(c) : backArt(); }
 function cardClass(c) { return c && ['♥', '♦'].includes(c.suit) ? 'red' : ''; }
 
-function groupStatus(gCards, hasFourElsewhere, wildRank) {
-  if (!gCards.length) return { label: hasFourElsewhere ? 'Need 3' : '3 or 4', cls: '' };
+function groupStatus(gCards, needLen, wildRank) {
+  if (!gCards.length) return { label: `Need ${needLen}`, cls: '' };
+  if (gCards.length !== needLen) return { label: `${gCards.length}/${needLen} cards`, cls: 'group-warn' };
   const kind = meld(gCards, wildRank);
   if (kind === 'pure') return { label: 'Pure ✓', cls: 'group-pure' };
   if (kind === 'impure') return { label: 'Impure ✓', cls: 'group-valid' };
   if (kind === 'set') return { label: 'Set ✓', cls: 'group-valid' };
   return { label: 'Invalid ✗', cls: 'group-bad' };
+}
+
+function chatHTML(s) {
+  const msgs = s.chat || [];
+  return `<section class="panel chat-panel"><div class="chat-head"><h3>💬 Table Chat</h3><small class="muted">${msgs.length} messages</small></div>
+  <div class="chat-list" id="chat-list">${msgs.length ? msgs.map(m => `<div class="chat-msg ${m.playerId === s.me ? 'mine' : ''}"><span class="chat-who">${m.avatar} <strong>${esc(m.name)}</strong></span><span class="chat-text">${esc(m.text)}</span><small class="chat-time">${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>`).join('') : '<p class="muted" style="margin:6px 0">Say hello to the table…</p>'}</div>
+  <div class="chat-form"><input id="chat-input" maxlength="200" placeholder="Type a message…"><button type="button" class="primary" id="chat-send">Send</button></div></section>`;
+}
+
+function bindChat(draft, wasFocused) {
+  const list = $('#chat-list');
+  if (list) list.scrollTop = list.scrollHeight;
+  const input = $('#chat-input');
+  if (!input) return;
+  if (draft) input.value = draft;
+  if (wasFocused) {
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+  const send = () => safely(async () => {
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    await action('chat', { text });
+  });
+  $('#chat-send').onclick = send;
+  input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
 }
 
 function fmtDuration(ms) {
@@ -311,16 +339,20 @@ function updateTimers() {
 function renderRoom() {
   const s = state;
   if (!s) return;
+  const chatDraft = $('#chat-input')?.value || '';
+  const chatFocused = document.activeElement?.id === 'chat-input';
   if (s.phase === 'lobby') {
     $('#app').innerHTML = `<section class="panel">${roomHeader()}${settingsHTML()}<h3>Players at the table</h3><div class="players">${playerPills(s)}</div>
-    <div class="room-header"><p class="muted">Waiting for ${s.players.length}/${s.max} players</p>${s.me === s.host ? `<button class="primary" id="start" ${s.players.length < 2 ? 'disabled' : ''}>♛ Start Game</button>` : ''}</div></section>${historyHTML()}`;
+    <div class="room-header"><p class="muted">Waiting for ${s.players.length}/${s.max} players</p>${s.me === s.host ? `<button class="primary" id="start" ${s.players.length < 2 ? 'disabled' : ''}>♛ Start Game</button>` : ''}</div></section>${chatHTML(s)}${historyHTML()}`;
     bindHeader();
     bindSettings();
+    bindChat(chatDraft, chatFocused);
     if ($('#start')) $('#start').onclick = () => safely(() => action('start'));
     return;
   }
 
   const mine = s.turn === s.me;
+  const turnPlayer = s.players.find(p => p.id === s.turn);
   const can = s.phase === 'action' && mine;
   const cards = new Map(s.hand.map(c => [c.id, c]));
   const wildRank = s.revealed && s.secret ? s.secret.rank : -1;
@@ -337,7 +369,7 @@ function renderRoom() {
     return `<button ${locked ? 'disabled' : 'draggable="true"'} data-card="${id}" style="--i:${i}" class="playing ${cardClass(c)} ${!locked && selected.has(id) ? 'selected' : ''} ${isWild ? 'wild-card' : ''} ${locked ? 'blocked-card' : ''}" aria-label="${rankName(c.rank)} ${c.suit}${isWild ? ' Wildcard' : ''}${isPicked ? ' Just picked' : ''}${locked ? ' Locked in group' : ''}">${cardHTML(c)}${isWild ? '<span class="wild-tag" title="Wildcard">★</span>' : ''}${isPicked ? '<span class="picked-tag" title="Cannot discard this turn">NEW</span>' : ''}${group >= 0 && !locked ? `<span class="group-tag">${group + 1}</span>` : ''}</button>`;
   }
 
-  $('#app').innerHTML = `<section class="table-felt"><div class="room-header"><div><div class="eyebrow">PRIVATE CARD TABLE</div><h2>Round ${s.round}${wildRank > 0 ? ` · Wild: ${rankName(wildRank)}` : ''}</h2></div><div class="actions"><span class="pill" id="game-timer"></span><span class="pill" id="turn-timer">⏱ 1:00</span><span class="pill">${mine ? 'Your turn' : 'Waiting for turn'}</span><button class="utility" id="leave">Leave table</button></div></div>
+  $('#app').innerHTML = `<section class="table-felt"><div class="room-header"><div><div class="eyebrow">PRIVATE CARD TABLE</div><h2>Round ${s.round}${wildRank > 0 ? ` · Wild: ${rankName(wildRank)}` : ''}</h2></div><div class="actions"><span class="pill" id="game-timer"></span><span class="pill" id="turn-timer">⏱ 1:00</span><span class="pill">${mine ? 'Your turn' : `Turn: ${esc(turnPlayer?.name || 'Waiting')}`}</span><button class="utility" id="leave">Leave table</button></div></div>
   <div class="players">${playerPills(s)}</div>
   <div class="table-center">
   <div class="pile"><button class="playing back-card ${s.deckCount > 1 ? 'deck-stack' : ''}" id="draw-deck" ${!(mine && s.phase === 'draw' && s.canDrawDeck) ? 'disabled' : ''}>${backArt()}</button><span>Draw Pile · ${s.deckCount}</span></div>
@@ -347,26 +379,27 @@ function renderRoom() {
   <div class="hand ${animateDeal ? 'dealing' : ''}">${groups.map((g, gi) => {
     const gCards = mappedGroups[gi];
     if (!gCards.length) return '';
-    const hasFourElsewhere = mappedGroups.some((og, oj) => oj !== gi && og.length === 4);
-    const st = groupStatus(gCards, hasFourElsewhere, wildRank);
+    const needLen = gi === 0 ? 4 : 3;
+    const st = groupStatus(gCards, needLen, wildRank);
     return `<div class="hand-block ${st.cls}" data-unlock="${gi}" title="Tap × to unlock this group"><div class="hand-block-bar"><span>G${gi + 1} · ${st.label}</span><button type="button" class="unblock-btn" data-unblock="${gi}" aria-label="Unlock Group ${gi + 1}">×</button></div><div class="hand-block-cards">${gCards.map((c, idx) => renderCardBtn(c.id, idx, true)).join('')}</div></div>`;
   }).join('')}${looseOrder.map((id, i) => renderCardBtn(id, i, false)).join('')}</div>
   <div class="actions"><button class="utility" id="sort-rank">Sort by rank</button><button class="utility" id="sort-suit">Sort by suit</button><button class="utility" id="sort-groups">Sort by groups</button><button class="utility" id="left">← Move</button><button class="utility" id="right">Move →</button><button class="utility" id="clear">Clear selection</button></div>
   <h3 style="margin-top:18px">Table Melds · 4 + 3 + 3 + 3</h3><div class="group-grid">${groups.map((g, i) => {
+    const needLen = i === 0 ? 4 : 3;
     const gCards = mappedGroups[i];
-    const hasFourElsewhere = mappedGroups.some((og, oj) => oj !== i && og.length === 4);
-    const st = groupStatus(gCards, hasFourElsewhere, wildRank);
-    return `<button class="group ${st.cls}" data-group="${i}"><span class="group-top"><span>Group ${i + 1}</span><span class="group-badge">${st.label}</span></span><div class="group-cards">${gCards.length ? gCards.map((c, idx) => {
+    const st = groupStatus(gCards, needLen, wildRank);
+    return `<button class="group ${st.cls}" data-group="${i}"><span class="group-top"><span>Group ${i + 1} · ${needLen}</span><span class="group-badge">${st.label}</span></span><div class="group-cards">${gCards.length ? gCards.map((c, idx) => {
       const isWild = wildRank > 0 && wild(c, wildRank);
       return `<div class="playing mini-card ${cardClass(c)} ${isWild ? 'wild-card' : ''}" style="--gi:${idx}" title="${rankName(c.rank)} ${c.suit}">${cardHTML(c)}${isWild ? '<span class="wild-tag">★</span>' : ''}</div>`;
-    }).join('') : `<div class="group-empty">Select ${hasFourElsewhere ? '3' : '3 or 4'} matching cards</div>`}</div></button>`;
+    }).join('') : `<div class="group-empty">Select ${needLen} matching cards</div>`}</div></button>`;
   }).join('')}</div>
-  <div class="actions"><button class="primary" id="discard" ${!can ? 'disabled' : ''}>Discard</button><button class="utility" id="reveal" ${!can || s.revealed ? 'disabled' : ''}>Reveal Secret Joker</button><button class="primary" id="declare" ${!can ? 'disabled' : ''}>Declare / Show</button></div></section>`;
+  <div class="actions"><button class="primary" id="discard" ${!can ? 'disabled' : ''}>Discard</button><button class="utility" id="reveal" ${!can || s.revealed ? 'disabled' : ''}>Reveal Secret Joker</button><button class="primary" id="declare" ${!can ? 'disabled' : ''}>Declare / Show</button></div></section>${chatHTML(s)}`;
 
   animateDeal = false;
   animateReveal = false;
   updateTimers();
   if (!clockInterval) clockInterval = setInterval(updateTimers, 1000);
+  bindChat(chatDraft, chatFocused);
   $('#leave').onclick = () => leaveRoomClient();
   $('#draw-deck').onclick = () => safely(() => action('draw', { source: 'deck' }));
   $('#draw-discard').onclick = () => safely(() => action('draw', { source: 'discard' }));
@@ -400,7 +433,7 @@ function renderRoom() {
   });
 
   document.querySelectorAll('[data-group]').forEach(b => b.onclick = () => {
-    const i = Number(b.dataset.group), chosen = [...selected];
+    const i = Number(b.dataset.group), chosen = [...selected], needLen = i === 0 ? 4 : 3;
     if (!chosen.length) {
       if (groups[i].length) {
         groups[i] = [];
@@ -409,9 +442,8 @@ function renderRoom() {
       }
       return;
     }
-    if (![3, 4].includes(chosen.length)) { toast('Select 3 or 4 matching cards'); return; }
-    if (chosen.length === 4 && groups.some((g, j) => j !== i && g.length === 4)) {
-      toast('Only one 4-card group is allowed');
+    if (chosen.length !== needLen) {
+      toast(`Group ${i + 1} requires ${needLen} cards`);
       return;
     }
     const chosenCards = chosen.map(id => cards.get(id)).filter(Boolean);
