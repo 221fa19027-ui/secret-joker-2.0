@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDeck, meld, validGroups, deadwood, points, startRound, drawCard, discardCard, reveal, declare, leaveRoom, autoTurn, TURN_MS } from './engine.js';
+import { makeDeck, meld, validGroups, deadwood, points, startRound, drawCard, discardCard, reveal, declare, leaveRoom, autoTurn, unmatchedCards, TURN_MS } from './engine.js';
 import { createServer } from './server.js';
 import { faceArt, backArt, jokerArt } from './card-art.js';
 const c=(rank,suit='♠',deckIndex=0)=>({rank,suit,deckIndex,id:deckIndex+'-'+suit+'-'+rank});
@@ -37,19 +37,21 @@ test('declaration and scoring',()=>{
   assert.equal(validGroups([groups[0],groups[1],groups[2],groups[2]],-1),false);
   assert.equal(deadwood([c(2),c(3),c(4),c(13,'♥')],-1),10);
   assert.equal(points(c(1),-1),10);assert.equal(points(c(8),8),0);
-  const p={id:'a',hand:[...groups.flat(),c(10,'♥')],total:0},q={id:'b',hand:[c(13,'♥')],total:95};
-  const room={players:[p,q],turn:'a',phase:'action',revealed:false,secret:c(8),discard:[],mode:'tournament',limit:100};
+  const p={id:'a',hand:[...groups.flat(),c(10,'♥')],total:0},q={id:'b',hand:[c(13,'♥')],total:95},r={id:'c',hand:[c(5,'♦')],total:96};
+  const room={players:[q,p,r],turn:'a',phase:'action',revealed:false,secret:c(8),discard:[],mode:'tournament',limit:100};
   declare(room,p,c(10,'♥').id,groups.map(g=>g.map(x=>x.id)));
   assert.equal(room.phase,'summary');assert.equal(q.total,105);assert.equal(q.out,true);assert.equal(room.summary.champion,'a');
+  assert.deepEqual(room.summary.scores.map(s=>s.id),['a','c','b']);
 });
-test('turn validation and reveal',()=>{
-  const p={id:'a',hand:[c(1),c(2),c(3)]},q={id:'b',hand:[]};
+test('turn validation and 4-card reveal',()=>{
+  const p={id:'a',hand:[c(1),c(2),c(3),c(4)]},q={id:'b',hand:[]};
   const room={players:[p,q],turn:'a',phase:'draw',deck:[c(8)],discard:[c(9)],secret:c(10)};
   assert.throws(()=>drawCard(room,q,'deck'));
   drawCard(room,p,'discard');assert.throws(()=>drawCard(room,p,'deck'));
   assert.throws(()=>discardCard(room,p,c(9).id));
-  reveal(room,p,[c(1).id,c(2).id,c(3).id]);assert.equal(room.revealed,true);
   assert.throws(()=>reveal(room,p,[c(1).id,c(2).id,c(3).id]));
+  reveal(room,p,[c(1).id,c(2).id,c(3).id,c(4).id]);assert.equal(room.revealed,true);
+  assert.throws(()=>reveal(room,p,[c(1).id,c(2).id,c(3).id,c(4).id]));
   assert.throws(()=>reveal({...room,revealed:false},p,'not-an-array'));
   assert.throws(()=>declare(room,p,c(1).id,'bad-groups'));
   discardCard(room,p,c(1).id);assert.equal(room.turn,'b');
@@ -84,6 +86,16 @@ test('1-minute turn timer and autoTurn advance turn cleanly',()=>{
   assert.equal(room.turn,'b');
   assert.equal(room.phase,'draw');
   assert.ok(room.turnDeadline>=prevDeadline);
+
+  // autoTurn discards only an unmatched card and preserves matched melds
+  const matched=[c(2),c(3),c(4)];
+  const pSmart={id:'s1',hand:[...matched,c(12,'♥')],total:0,out:false};
+  const pOther={id:'s2',hand:[c(5,'♦')],total:0,out:false};
+  const smartRoom={players:[pSmart,pOther],turn:'s1',phase:'action',deck:[],discard:[],secret:c(9),revealed:false,picked:null};
+  assert.deepEqual(unmatchedCards(pSmart.hand,-1).map(x=>x.id),[c(12,'♥').id]);
+  assert.equal(autoTurn(smartRoom),true);
+  assert.equal(smartRoom.discard.at(-1).id,c(12,'♥').id);
+  assert.equal(pSmart.hand.length,3);
 });
 test('HTTP create, join, start and private views',async()=>{
   const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));

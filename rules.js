@@ -37,8 +37,8 @@ export function points(c, rank) {
   return wild(c, rank) ? 0 : c.rank === 1 || c.rank >= 11 ? 10 : c.rank;
 }
 
-// Find the least deadwood across non-overlapping valid melds.
-export function deadwood(hand, rank) {
+// Solve optimal non-overlapping melds: returns { score, unmatchedIndices }.
+function solveDeadwood(hand, rank) {
   const n = hand.length;
   const options = Array.from({ length: n }, () => []);
   function add(indices) {
@@ -54,16 +54,29 @@ export function deadwood(hand, rank) {
       }
     }
   }
-  const memo = new Map([[0, 0]]);
+  const memo = new Map([[0, { score: 0, unmatchedMask: 0 }]]);
   function solve(mask) {
     if (memo.has(mask)) return memo.get(mask);
     const i = 31 - Math.clz32(mask & -mask);
-    let best = points(hand[i], rank) + solve(mask ^ (1 << i));
+    const skip = solve(mask ^ (1 << i));
+    let best = { score: points(hand[i], rank) + skip.score, unmatchedMask: skip.unmatchedMask | (1 << i) };
     for (const m of options[i]) {
-      if ((mask & m) === m) best = Math.min(best, solve(mask ^ m));
+      if ((mask & m) === m) {
+        const sub = solve(mask ^ m);
+        if (sub.score < best.score) best = sub;
+      }
     }
     memo.set(mask, best);
     return best;
   }
   return solve((1 << n) - 1);
+}
+
+export function deadwood(hand, rank) {
+  return solveDeadwood(hand, rank).score;
+}
+
+export function unmatchedCards(hand, rank) {
+  const { unmatchedMask } = solveDeadwood(hand, rank);
+  return hand.filter((_, i) => unmatchedMask & (1 << i));
 }

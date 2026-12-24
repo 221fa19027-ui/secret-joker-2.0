@@ -266,9 +266,8 @@ const rankName = r => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[r] || r);
 function cardHTML(c) { return c ? faceArt(c) : backArt(); }
 function cardClass(c) { return c && ['♥', '♦'].includes(c.suit) ? 'red' : ''; }
 
-function groupStatus(gCards, needLen, wildRank) {
-  if (!gCards.length) return { label: `Need ${needLen}`, cls: '' };
-  if (gCards.length !== needLen) return { label: `${gCards.length}/${needLen} cards`, cls: 'group-warn' };
+function groupStatus(gCards, hasFourElsewhere, wildRank) {
+  if (!gCards.length) return { label: hasFourElsewhere ? 'Need 3' : '3 or 4', cls: '' };
   const kind = meld(gCards, wildRank);
   if (kind === 'pure') return { label: 'Pure ✓', cls: 'group-pure' };
   if (kind === 'impure') return { label: 'Impure ✓', cls: 'group-valid' };
@@ -348,18 +347,19 @@ function renderRoom() {
   <div class="hand ${animateDeal ? 'dealing' : ''}">${groups.map((g, gi) => {
     const gCards = mappedGroups[gi];
     if (!gCards.length) return '';
-    const st = groupStatus(gCards, gi === 0 ? 4 : 3, wildRank);
+    const hasFourElsewhere = mappedGroups.some((og, oj) => oj !== gi && og.length === 4);
+    const st = groupStatus(gCards, hasFourElsewhere, wildRank);
     return `<div class="hand-block ${st.cls}" data-unlock="${gi}" title="Tap × to unlock this group"><div class="hand-block-bar"><span>G${gi + 1} · ${st.label}</span><button type="button" class="unblock-btn" data-unblock="${gi}" aria-label="Unlock Group ${gi + 1}">×</button></div><div class="hand-block-cards">${gCards.map((c, idx) => renderCardBtn(c.id, idx, true)).join('')}</div></div>`;
   }).join('')}${looseOrder.map((id, i) => renderCardBtn(id, i, false)).join('')}</div>
   <div class="actions"><button class="utility" id="sort-rank">Sort by rank</button><button class="utility" id="sort-suit">Sort by suit</button><button class="utility" id="sort-groups">Sort by groups</button><button class="utility" id="left">← Move</button><button class="utility" id="right">Move →</button><button class="utility" id="clear">Clear selection</button></div>
   <h3 style="margin-top:18px">Table Melds · 4 + 3 + 3 + 3</h3><div class="group-grid">${groups.map((g, i) => {
-    const needLen = i === 0 ? 4 : 3;
     const gCards = mappedGroups[i];
-    const st = groupStatus(gCards, needLen, wildRank);
-    return `<button class="group ${st.cls}" data-group="${i}"><span class="group-top"><span>Group ${i + 1} · ${needLen}</span><span class="group-badge">${st.label}</span></span><div class="group-cards">${gCards.length ? gCards.map((c, idx) => {
+    const hasFourElsewhere = mappedGroups.some((og, oj) => oj !== i && og.length === 4);
+    const st = groupStatus(gCards, hasFourElsewhere, wildRank);
+    return `<button class="group ${st.cls}" data-group="${i}"><span class="group-top"><span>Group ${i + 1}</span><span class="group-badge">${st.label}</span></span><div class="group-cards">${gCards.length ? gCards.map((c, idx) => {
       const isWild = wildRank > 0 && wild(c, wildRank);
       return `<div class="playing mini-card ${cardClass(c)} ${isWild ? 'wild-card' : ''}" style="--gi:${idx}" title="${rankName(c.rank)} ${c.suit}">${cardHTML(c)}${isWild ? '<span class="wild-tag">★</span>' : ''}</div>`;
-    }).join('') : `<div class="group-empty">Select ${needLen} cards, then tap</div>`}</div></button>`;
+    }).join('') : `<div class="group-empty">Select ${hasFourElsewhere ? '3' : '3 or 4'} matching cards</div>`}</div></button>`;
   }).join('')}</div>
   <div class="actions"><button class="primary" id="discard" ${!can ? 'disabled' : ''}>Discard</button><button class="utility" id="reveal" ${!can || s.revealed ? 'disabled' : ''}>Reveal Secret Joker</button><button class="primary" id="declare" ${!can ? 'disabled' : ''}>Declare / Show</button></div></section>`;
 
@@ -400,16 +400,25 @@ function renderRoom() {
   });
 
   document.querySelectorAll('[data-group]').forEach(b => b.onclick = () => {
-    const i = Number(b.dataset.group), chosen = [...selected], max = i === 0 ? 4 : 3;
+    const i = Number(b.dataset.group), chosen = [...selected];
     if (!chosen.length) {
       if (groups[i].length) {
         groups[i] = [];
-        toast(`Cleared Group ${i + 1}`);
+        toast(`Unlocked Group ${i + 1}`);
         renderRoom();
       }
       return;
     }
-    if (chosen.length > max) { toast('Too many cards for this group'); return; }
+    if (![3, 4].includes(chosen.length)) { toast('Select 3 or 4 matching cards'); return; }
+    if (chosen.length === 4 && groups.some((g, j) => j !== i && g.length === 4)) {
+      toast('Only one 4-card group is allowed');
+      return;
+    }
+    const chosenCards = chosen.map(id => cards.get(id)).filter(Boolean);
+    if (!meld(chosenCards, wildRank)) {
+      toast('Selected cards must match (valid sequence or set)');
+      return;
+    }
     groups = groups.map((g, j) => j === i ? chosen : g.filter(id => !selected.has(id)));
     const grouped = groups.flat();
     order = [...grouped, ...order.filter(id => !grouped.includes(id))];
@@ -447,7 +456,7 @@ function renderRoom() {
   $('#reveal').onclick = () => safely(() => {
     let ids = [...selected];
     if (!ids.length) {
-      const pureIdx = mappedGroups.findIndex(g => meld(g, -1) === 'pure');
+      const pureIdx = mappedGroups.findIndex(g => g.length === 4 && meld(g, -1) === 'pure');
       if (pureIdx >= 0) ids = groups[pureIdx];
     }
     return action('reveal', { ids });
@@ -468,7 +477,7 @@ function summaryModal() {
   div.className = 'modal';
   div.innerHTML = `<section class="panel" role="dialog" aria-modal="true" aria-label="Round summary"><div class="eyebrow">🏆 ROUND SUMMARY</div><h2>${esc(winner?.name)} ${sum.champion ? 'wins the tournament' : 'wins the round'}</h2>
   ${secretText ? `<p class="muted" style="margin-top:4px">Secret Joker for this round: <strong style="color:var(--gold)">${esc(secretText)}</strong></p>` : ''}
-  ${sum.scores.map(p => `<div class="score-row"><strong>${p.avatar} ${esc(p.name)}</strong> ${p.out ? '<span class="pill" style="margin-left:6px">Eliminated</span>' : ''} · +${p.score} points · Total <span data-total="${p.total}">${p.total}</span><div class="muted">${p.hand.map(c => rankName(c.rank) + c.suit).join(' · ')}</div></div>`).join('')}
+  ${sum.scores.map((p, idx) => `<div class="score-row"><strong>#${idx + 1} ${p.avatar} ${esc(p.name)}</strong> ${p.out ? '<span class="pill" style="margin-left:6px">Eliminated</span>' : ''} · Unmatched: +${p.score} pts · Total <span data-total="${p.total}">${p.total}</span><div class="muted">${p.hand.map(c => rankName(c.rank) + c.suit).join(' · ')}</div></div>`).join('')}
   <div class="actions" style="margin-top:16px">${s.me === s.host ? `${!sum.champion ? '<button class="primary" id="next">Next Round</button>' : ''}<button class="utility" id="lobby">Return to lobby</button>` : '<p class="muted">Waiting for the host.</p>'}</div></section>`;
   $('#app').append(div);
   const key = s.matchId + '-' + s.round;
@@ -499,7 +508,7 @@ function showRulesModal() {
     <ul class="rules-list">
       <li><strong>Goal (4 + 3 + 3 + 3):</strong> Arrange 13 cards into four valid groups (one 4-card group and three 3-card groups), then discard your 14th card to Declare / Show.</li>
       <li><strong>Pure Sequence:</strong> Every declaration requires at least one pure sequence (consecutive cards of the same suit, no wildcards). Aces can be low (A-2-3) or high (Q-K-A), no wraparound.</li>
-      <li><strong>Secret Joker:</strong> One hidden card is set aside each round. On your turn after drawing, select a 3- or 4-card pure sequence and click <em>Reveal Secret Joker</em> to make that rank wild for everyone.</li>
+      <li><strong>Secret Joker:</strong> One hidden card is set aside each round. On your turn after drawing, select a <strong>4-card</strong> pure sequence and click <em>Reveal Secret Joker</em> to make that rank wild for everyone.</li>
       <li><strong>Turn Flow:</strong> Draw from the deck or discard pile, then discard one card to end your turn. You cannot immediately discard the card you just picked from the discard pile.</li>
       <li><strong>Scoring:</strong> Number cards count face value, Aces &amp; face cards count 10, and revealed wildcards count 0. Lowest unmelded deadwood wins; in Tournaments, reaching the score limit eliminates you.</li>
     </ul>

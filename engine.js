@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
-import { wild, meld, validGroups, points, deadwood } from './rules.js';
+import { wild, meld, validGroups, points, deadwood, unmatchedCards } from './rules.js';
 
-export { wild, meld, validGroups, points, deadwood };
+export { wild, meld, validGroups, points, deadwood, unmatchedCards };
 
 export const TURN_MS = 60000;
 export const avatars = ['😀','😎','🤠','🥳','🦊','🐼','🐯','🐸','🐵','🐱','🐶','🦁','🐻','🐨','🐰','🐲','👾','🤖','⭐'];
@@ -70,7 +70,11 @@ export function autoTurn(room) {
     if (room.deck.length || room.discard.length > 1) drawCard(room, turn, 'deck');
     else if (room.discard.length) drawCard(room, turn, 'discard');
   }
-  const card = turn.hand.find(c => c.id !== room.picked);
+  const rank = room.revealed && room.secret ? room.secret.rank : -1;
+  const unmatched = unmatchedCards(turn.hand, rank)
+    .filter(c => c.id !== room.picked)
+    .sort((a, b) => points(b, rank) - points(a, rank));
+  const card = unmatched[0] || turn.hand.find(c => c.id !== room.picked);
   if (card) {
     discardCard(room, turn, card.id);
     return true;
@@ -111,9 +115,9 @@ export function discardCard(room, p, id) {
 export function reveal(room, p, ids) {
   if (room.turn !== p.id || room.phase !== 'action') throw Error('Draw first');
   if (room.revealed) throw Error('Secret Joker is already revealed');
-  if (!Array.isArray(ids)) throw Error('Select a pure sequence');
+  if (!Array.isArray(ids) || ids.length !== 4) throw Error('Select a 4-card pure sequence to reveal Secret Joker');
   const cards = ids.map(id => p.hand.find(c => c.id === id));
-  if (cards.some(c => !c) || meld(cards, -1) !== 'pure') throw Error('Select a pure sequence');
+  if (cards.some(c => !c) || meld(cards, -1) !== 'pure') throw Error('Select a 4-card pure sequence to reveal Secret Joker');
   room.revealed = true;
 }
 
@@ -133,7 +137,7 @@ export function declare(room, p, ids, groups) {
     q.roundPoints = score;
     q.total += score;
     return { id: q.id, name: q.name, avatar: q.avatar, score, total: q.total, hand: [...q.hand], out: false };
-  });
+  }).sort((a, b) => a.score - b.score || a.total - b.total);
   if (room.mode === 'tournament') {
     for (const q of room.players) {
       if (q.total >= room.limit) q.out = true;
