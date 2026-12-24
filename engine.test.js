@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeDeck, meld, validGroups, deadwood, points, startRound, drawCard, discardCard, reveal, declare } from './engine.js';
+import { createServer } from './server.js';
+import { faceArt, backArt, jokerArt } from './card-art.js';
+const c=(rank,suit='♠',deckIndex=0)=>({rank,suit,deckIndex,id:deckIndex+'-'+suit+'-'+rank});
+test('card illustrations render for every rank and suit',()=>{
+  for(const suit of ['♠','♥','♦','♣']) for(let rank=1;rank<=13;rank++) {
+    const html=faceArt(c(rank,suit));
+    assert.ok(html.includes('/cards/'));
+    assert.ok(html.includes('printed-face'));
+  }
+  assert.ok(backArt().includes('/cards/back.svg'));
+  assert.ok(jokerArt().includes('/cards/joker.svg'));
+});
+test('deck scaling deals 13 unique cards per player',()=>{
+  for(const n of [2,4,10,20]) {
+    const room={players:Array.from({length:n},(_,i)=>({id:String(i)})),round:0};
+    const deck=makeDeck(n); assert.ok(deck.length>=n*13+15);
+    startRound(room);
+    const ids=[...room.players.flatMap(p=>p.hand),...room.deck,...room.discard,room.secret].map(c=>c.id);
+    assert.equal(new Set(ids).size,ids.length);
+    assert.ok(room.players.every(p=>p.hand.length===13));
+  }
+});
+test('sequences, ace boundaries, sets and wildcards',()=>{
+  assert.equal(meld([c(1),c(2),c(3)],-1),'pure');
+  assert.equal(meld([c(12),c(13),c(1)],-1),'pure');
+  assert.equal(meld([c(13),c(1),c(2)],-1),null);
+  assert.equal(meld([c(4),c(6),c(9,'♥')],9),'impure');
+  assert.equal(meld([c(7),c(7,'♥'),c(7,'♦')],-1),'set');
+  assert.equal(meld([c(7),c(7,'♥'),c(7,'♠',1)],-1),null);
+});
+test('declaration and scoring',()=>{
+  const groups=[[c(1),c(2),c(3),c(4)],[c(5,'♥'),c(6,'♥'),c(7,'♥')],[c(8,'♦'),c(9,'♦'),c(10,'♦')],[c(11,'♣'),c(12,'♣'),c(13,'♣')]];
+  assert.equal(validGroups(groups,-1),true);
+  assert.equal(validGroups([groups[0],groups[1],groups[2],groups[2]],-1),false);
+  assert.equal(deadwood([c(2),c(3),c(4),c(13,'♥')],-1),10);
+  assert.equal(points(c(1),-1),10);assert.equal(points(c(8),8),0);
+  const p={id:'a',hand:[...groups.flat(),c(10,'♥')],total:0},q={id:'b',hand:[c(13,'♥')],total:95};
+  const room={players:[p,q],turn:'a',phase:'action',revealed:false,secret:c(8),discard:[],mode:'tournament',limit:100};
+  declare(room,p,c(10,'♥').id,groups.map(g=>g.map(x=>x.id)));
+  assert.equal(room.phase,'summary');assert.equal(q.total,105);assert.equal(q.out,true);assert.equal(room.summary.champion,'a');
+});
+test('turn validation and reveal',()=>{
+  const p={id:'a',hand:[c(1),c(2),c(3)]},q={id:'b',hand:[]};
+  const room={players:[p,q],turn:'a',phase:'draw',deck:[c(8)],discard:[c(9)],secret:c(10)};
+  assert.throws(()=>drawCard(room,q,'deck'));
+  drawCard(room,p,'discard');assert.throws(()=>drawCard(room,p,'deck'));
+  assert.throws(()=>discardCard(room,p,c(9).id));
+  reveal(room,p,[c(1).id,c(2).id,c(3).id]);assert.equal(room.revealed,true);
+  discardCard(room,p,c(1).id);assert.equal(room.turn,'b');
+});
+test('HTTP create, join, start and private views',async()=>{
+  const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const base='http://127.0.0.1:'+server.address().port;
+  async function post(path,data){const r=await fetch(base+'/api/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});return {status:r.status,...await r.json()};}
+  try {
+    const health=await fetch(base+'/health'); assert.equal(health.status,200);
+    const art=await fetch(base+'/cards/spades-13.svg'); assert.equal(art.status,200);
+    const a=await post('create',{name:'Alice',avatar:'😀',max:4,mode:'tournament',limit:100});
+    const code=a.state.code;
+    const b=await post('join',{code,name:'Bob',avatar:'😎'});
+    const start=await post('action',{code,token:a.token,action:'start'});
+    assert.equal(start.state.hand.length,13);assert.equal(start.state.secret,null);assert.equal(start.state.deck,undefined);
+    const other=await post('resume',{code,token:b.token});
+    assert.notEqual(start.state.me,other.state.me);
+    assert.equal(start.state.hand.some(c=>other.state.hand.some(d=>c.id===d.id)),false);
+    const bad=await post('action',{code,token:b.token,action:'draw',source:'deck'});assert.equal(bad.status,400);
+    const draw=await post('action',{code,token:a.token,action:'draw',source:'deck'});assert.equal(draw.state.hand.length,14);
+  } finally {await new Promise(r=>server.close(r));}
+});

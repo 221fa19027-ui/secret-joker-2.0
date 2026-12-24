@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140">
+  <defs>
+    <pattern id="weave" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 6 6 0 12 6 6 12Z M0 0 12 12 M12 0 0 12" fill="none" stroke="#d3af61" stroke-width=".45" opacity=".75"/>
+      <circle cx="6" cy="6" r="1.2" fill="#e2c47a"/>
+    </pattern>
+    <g id="corner" fill="none" stroke="#e6c779" stroke-width="1">
+      <path d="M0 15 Q0 0 15 0 Q6 3 7 10 Q11 6 15 7 Q11 14 0 15Z"/>
+      <path d="M2 13 Q6 7 12 3"/>
+    </g>
+    <g id="rosette" fill="none" stroke="#dfbf70" stroke-width=".8">
+      <ellipse rx="14" ry="24"/>
+      <ellipse rx="11" ry="21"/>
+      <ellipse rx="8" ry="18"/>
+      <path d="M0 -17 Q13 -8 0 0 Q-13 8 0 17 Q13 8 0 0 Q-13 -8 0 -17Z"/>
+    </g>
+  </defs>
+  <rect width="100" height="140" rx="7" fill="#f4e8c9"/>
+  <rect x="4" y="4" width="92" height="132" rx="5" fill="#123e30" stroke="#9a7532" stroke-width="1"/>
+  <rect x="8" y="8" width="84" height="124" rx="3" fill="url(#weave)" stroke="#dfbf70" stroke-width="1"/>
+  <rect x="11" y="11" width="78" height="118" rx="2" fill="none" stroke="#dfbf70" stroke-width=".7"/>
+  <use href="#corner" x="12" y="12"/>
+  <use href="#corner" transform="translate(88 128) rotate(180)"/>
+  <use href="#corner" transform="translate(88 12) scale(-1 1)"/>
+  <use href="#corner" transform="translate(12 128) scale(1 -1)"/>
+  <path d="M50 20 Q79 41 78 70 Q79 99 50 120 Q21 99 22 70 Q21 41 50 20Z" fill="#174b38" stroke="#dfbf70" stroke-width="1.5"/>
+  <path d="M50 24 Q74 43 73 70 Q74 97 50 116 Q26 97 27 70 Q26 43 50 24Z" fill="url(#weave)" stroke="#dfbf70" stroke-width=".8"/>
+  <use href="#rosette" transform="translate(50 46) scale(.57)"/>
+  <use href="#rosette" transform="translate(50 94) scale(.57)"/>
+  <use href="#rosette" transform="translate(50 70)"/>
+  <path d="M50 60 C47 65 42 68 42 72 Q42 78 48 75 L46 80 H54 L52 75 Q58 78 58 72 C58 68 53 65 50 60Z" fill="#e7c97c" stroke="#9e7736" stroke-width=".6"/>
+</svg>
