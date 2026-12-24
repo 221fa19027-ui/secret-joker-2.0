@@ -11,7 +11,7 @@ test('card illustrations render for every rank and suit',()=>{
     assert.ok(html.includes('printed-face'));
   }
   assert.ok(backArt().includes('/cards/back.svg'));
-  assert.ok(jokerArt().includes('/cards/joker.svg'));
+  assert.ok(jokerArt().includes('/cards/joker-custom.png'));
 });
 test('deck scaling deals 13 unique cards per player',()=>{
   for(const n of [2,4,10,20]) {
@@ -35,6 +35,8 @@ test('declaration and scoring',()=>{
   const groups=[[c(1),c(2),c(3),c(4)],[c(5,'♥'),c(6,'♥'),c(7,'♥')],[c(8,'♦'),c(9,'♦'),c(10,'♦')],[c(11,'♣'),c(12,'♣'),c(13,'♣')]];
   assert.equal(validGroups(groups,-1),true);
   assert.equal(validGroups([groups[0],groups[1],groups[2],groups[2]],-1),false);
+  const setsOnly=[[c(2),c(2,'♥'),c(2,'♦'),c(2,'♣')],[c(5),c(5,'♥'),c(5,'♦')],[c(8),c(8,'♥'),c(8,'♦')],[c(11),c(11,'♥'),c(11,'♦')]];
+  assert.equal(validGroups(setsOnly,-1),true);
   assert.equal(deadwood([c(2),c(3),c(4),c(13,'♥')],-1),10);
   assert.equal(points(c(1),-1),10);assert.equal(points(c(8),8),0);
   const p={id:'a',hand:[...groups.flat(),c(10,'♥')],total:0},q={id:'b',hand:[c(13,'♥')],total:95},r={id:'c',hand:[c(5,'♦')],total:96};
@@ -109,6 +111,7 @@ test('HTTP create, join, start and private views',async()=>{
     const health=await fetch(base+'/health'); assert.equal(health.status,200);
     const rules=await fetch(base+'/rules.js'); assert.equal(rules.status,200);
     const art=await fetch(base+'/cards/spades-13.svg'); assert.equal(art.status,200);
+    const customJoker=await fetch(base+'/cards/joker-custom.png'); assert.equal(customJoker.status,200);
     const a=await post('create',{name:'Alice',avatar:'😀',max:2,mode:'tournament',limit:100});
     const code=a.state.code;
     const b=await post('join',{code,name:'Bob',avatar:'😎'});

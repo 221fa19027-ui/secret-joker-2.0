@@ -9,5 +9,5 @@ export function backArt() {
   return '<img class="printed-face" src="/cards/back.svg" alt="" draggable="false">';
 }
 export function jokerArt() {
-  return '<img class="printed-face" src="/cards/joker.svg" alt="" draggable="false">';
+  return '<img class="printed-face" src="/cards/joker-custom.png" alt="Secret Joker" draggable="false">';
 }

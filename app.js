@@ -374,7 +374,7 @@ function renderRoom() {
   <div class="table-center">
   <div class="pile"><button class="playing back-card ${s.deckCount > 1 ? 'deck-stack' : ''}" id="draw-deck" ${!(mine && s.phase === 'draw' && s.canDrawDeck) ? 'disabled' : ''}>${backArt()}</button><span>Draw Pile · ${s.deckCount}</span></div>
   <div class="pile"><button class="playing ${cardClass(s.discard)} ${s.discardCount > 1 ? 'deck-stack' : ''}" id="draw-discard" ${!(mine && s.phase === 'draw' && s.discard) ? 'disabled' : ''}>${cardHTML(s.discard)}</button><span>Discard Pile · ${s.discardCount ?? (s.discard ? 1 : 0)}</span></div>
-  <div class="pile"><div class="playing ${s.revealed ? (animateReveal ? 'flip ' : '') + cardClass(s.secret) : 'back-card'}">${s.revealed ? cardHTML(s.secret) : backArt()}</div><span>Secret Joker</span></div></div>
+  <div class="pile"><div class="playing ${s.revealed ? (animateReveal ? 'flip ' : '') + cardClass(s.secret) : 'joker'}">${s.revealed ? cardHTML(s.secret) : jokerArt()}</div><span>Secret Joker</span></div></div>
   <div class="panel-heading"><div><h3>Your hand</h3><p class="muted">${can ? 'Grouped cards lock together as blocks. Select loose cards to group, reveal, or discard.' : mine && s.phase === 'draw' ? 'Draw a card to begin your turn.' : 'Arrange your cards while you wait.'}</p></div>${readyToDeclare ? '<span class="pill ready-pill">✓ 4+3+3+3 Ready</span>' : ''}</div>
   <div class="hand ${animateDeal ? 'dealing' : ''}">${groups.map((g, gi) => {
     const gCards = mappedGroups[gi];
@@ -539,7 +539,7 @@ function showRulesModal() {
     <h2 style="margin-top:6px">How to Play Secret Joker</h2>
     <ul class="rules-list">
       <li><strong>Goal (4 + 3 + 3 + 3):</strong> Arrange 13 cards into four valid groups (one 4-card group and three 3-card groups), then discard your 14th card to Declare / Show.</li>
-      <li><strong>Pure Sequence:</strong> Every declaration requires at least one pure sequence (consecutive cards of the same suit, no wildcards). Aces can be low (A-2-3) or high (Q-K-A), no wraparound.</li>
+      <li><strong>Pure Sequence or Pure Set:</strong> Every declaration requires at least one natural (no-wildcard) group—either a pure sequence (consecutive cards of the same suit) or a pure set (3 or 4 cards of the same rank in different suits).</li>
       <li><strong>Secret Joker:</strong> One hidden card is set aside each round. On your turn after drawing, select a <strong>4-card</strong> pure sequence or 4-card set (same rank, all 4 suits) and click <em>Reveal Secret Joker</em> to make that rank wild for everyone.</li>
       <li><strong>Turn Flow:</strong> Draw from the deck or discard pile, then discard one card to end your turn. You cannot immediately discard the card you just picked from the discard pile.</li>
       <li><strong>Scoring:</strong> Number cards count face value, Aces &amp; face cards count 10, and revealed wildcards count 0. Lowest unmelded deadwood wins; in Tournaments, reaching the score limit eliminates you.</li>

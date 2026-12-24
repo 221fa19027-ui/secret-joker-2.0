@@ -30,7 +30,7 @@ export function validGroups(groups, rank) {
     && groups.map(g => g.length).sort().join(',') === '3,3,3,4'
     && new Set(groups.flat().map(c => c?.id)).size === 13
     && groups.every(g => meld(g, rank))
-    && groups.some(g => meld(g, rank) === 'pure');
+    && groups.some(g => ['pure', 'set'].includes(meld(g, rank)));
 }
 
 export function points(c, rank) {

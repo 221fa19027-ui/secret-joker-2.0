@@ -39,10 +39,11 @@ return http.createServer(async(req,res)=>{
   try {
     const url=new URL(req.url,'http://localhost');
     if(url.pathname==='/health' && req.method==='GET') return json(res,200,{status:'ok'});
-    const cardFile=url.pathname.match(/^\/cards\/((?:spades|hearts|diamonds|clubs)-(?:[1-9]|1[0-3])\.svg|joker\.svg|back\.svg)$/);
+    const cardFile=url.pathname.match(/^\/cards\/((?:spades|hearts|diamonds|clubs)-(?:[1-9]|1[0-3])\.svg|joker\.svg|back\.svg|joker-custom\.png)$/);
     if(cardFile && req.method==='GET') {
       const data=await readFile(new URL('./assets/cards/'+cardFile[1],import.meta.url));
-      res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'public, max-age=86400'});return res.end(data);
+      const mime=cardFile[1].endsWith('.png')?'image/png':'image/svg+xml';
+      res.writeHead(200,{'Content-Type':mime,'Cache-Control':'public, max-age=86400'});return res.end(data);
     }
     if(url.pathname==='/api/events' && req.method==='GET') {
       const r=rooms.get(String(url.searchParams.get('room')||'').toUpperCase()); const p=member(r,url.searchParams.get('token'));
