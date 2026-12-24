@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomInt, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { avatars, startRound, drawCard, discardCard, reveal, declare } from './engine.js';
+import { avatars, startRound, drawCard, discardCard, reveal, declare, leaveRoom } from './engine.js';
 
 const rooms=new Map();
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -18,7 +18,7 @@ function player(body) {
 }
 function view(r,p) {
   return {code:r.code,revision:r.revision||0,matchId:r.matchId,mode:r.mode,max:r.max,limit:r.limit,host:r.host,phase:r.phase,round:r.round,turn:r.turn,
-    revealed:r.revealed||false,secret:r.revealed?r.secret:null,discard:r.discard?.at(-1)||null,
+    revealed:r.revealed||false,secret:r.revealed?r.secret:null,discard:r.discard?.at(-1)||null,discardCount:r.discard?.length||0,
     deckCount:r.deck?.length||0,canDrawDeck:!!(r.deck?.length||r.discard?.length>1),
     players:r.players.map(q=>({id:q.id,name:q.name,avatar:q.avatar,count:q.hand.length,total:q.total,out:q.out,online:q.connections.size>0})),
     me:p.id,hand:p.hand,picked:r.turn===p.id?r.picked:null,summary:r.summary};
@@ -30,7 +30,7 @@ function broadcast(r) {
 function json(res,status,obj) { res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}); res.end(JSON.stringify(obj)); }
 async function body(req) {
   let s=''; for await(const chunk of req) { s+=chunk; if(s.length>16000) throw Error('Request too large'); }
-  return JSON.parse(s||'{}');
+  try { return JSON.parse(s||'{}'); } catch { throw Error('Invalid JSON'); }
 }
 function member(r,token) { const p=r?.players.find(p=>p.token===token); if(!p) throw Error('Room session expired'); return p; }
 export function createServer() {
@@ -44,7 +44,7 @@ return http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'public, max-age=86400'});return res.end(data);
     }
     if(url.pathname==='/api/events' && req.method==='GET') {
-      const r=rooms.get(url.searchParams.get('room')); const p=member(r,url.searchParams.get('token'));
+      const r=rooms.get(String(url.searchParams.get('room')||'').toUpperCase()); const p=member(r,url.searchParams.get('token'));
       res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive'});
       p.connections.add(res); broadcast(r);
       const timer=setInterval(()=>res.write(': heartbeat\n\n'),20000);
@@ -82,11 +82,19 @@ return http.createServer(async(req,res)=>{
       else if(b.action==='discard') discardCard(r,p,b.id);
       else if(b.action==='reveal') reveal(r,p,b.ids);
       else if(b.action==='declare') declare(r,p,b.id,b.groups);
+      else if(b.action==='leave') {
+        leaveRoom(r,p);
+        for(const res of p.connections) res.end();
+        p.connections.clear();
+        if(!r.players.length || r.players.every(q=>q.out)) rooms.delete(r.code);
+        else broadcast(r);
+        return json(res,200,{left:true});
+      }
       else throw Error('Unknown action');
       broadcast(r); return json(res,200,{state:view(r,p)});
     }
     if(req.method!=='GET') return json(res,405,{error:'Method not allowed'});
-    const files={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/card-art.js':['card-art.js','text/javascript'],'/style.css':['style.css','text/css']};
+    const files={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/card-art.js':['card-art.js','text/javascript'],'/rules.js':['rules.js','text/javascript'],'/style.css':['style.css','text/css']};
     const f=files[url.pathname]; if(!f) return json(res,404,{error:'Not found'});
     const data=await readFile(new URL(f[0],import.meta.url)); res.writeHead(200,{'Content-Type':f[1]+'; charset=utf-8'}); res.end(data);
   } catch(e) { if(!res.headersSent) json(res,400,{error:e.message}); else res.end(); }

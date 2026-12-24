@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDeck, meld, validGroups, deadwood, points, startRound, drawCard, discardCard, reveal, declare } from './engine.js';
+import { makeDeck, meld, validGroups, deadwood, points, startRound, drawCard, discardCard, reveal, declare, leaveRoom } from './engine.js';
 import { createServer } from './server.js';
 import { faceArt, backArt, jokerArt } from './card-art.js';
 const c=(rank,suit='♠',deckIndex=0)=>({rank,suit,deckIndex,id:deckIndex+'-'+suit+'-'+rank});
@@ -49,7 +49,29 @@ test('turn validation and reveal',()=>{
   drawCard(room,p,'discard');assert.throws(()=>drawCard(room,p,'deck'));
   assert.throws(()=>discardCard(room,p,c(9).id));
   reveal(room,p,[c(1).id,c(2).id,c(3).id]);assert.equal(room.revealed,true);
+  assert.throws(()=>reveal(room,p,[c(1).id,c(2).id,c(3).id]));
+  assert.throws(()=>reveal({...room,revealed:false},p,'not-an-array'));
+  assert.throws(()=>declare(room,p,c(1).id,'bad-groups'));
   discardCard(room,p,c(1).id);assert.equal(room.turn,'b');
+});
+test('leaveRoom handles lobby host transfer and active game turn advance',()=>{
+  const a={id:'a',hand:[],out:false}, b={id:'b',hand:[],out:false}, c1={id:'c',hand:[],out:false};
+  const lobby={phase:'lobby',host:'a',players:[a,b,c1],discard:[]};
+  leaveRoom(lobby,a);
+  assert.equal(lobby.players.length,2);
+  assert.equal(lobby.host,'b');
+
+  const p1={id:'a',name:'A',avatar:'😀',hand:[c(1)],total:0,out:false};
+  const p2={id:'b',name:'B',avatar:'😎',hand:[c(2)],total:0,out:false};
+  const p3={id:'c',name:'C',avatar:'🦊',hand:[c(3)],total:0,out:false};
+  const game={phase:'draw',host:'a',turn:'a',players:[p1,p2,p3],discard:[],secret:c(9),mode:'normal'};
+  leaveRoom(game,p1);
+  assert.equal(p1.out,true);
+  assert.equal(game.host,'b');
+  assert.equal(game.turn,'b');
+  leaveRoom(game,p2);
+  assert.equal(game.phase,'summary');
+  assert.equal(game.summary.winner,'c');
 });
 test('HTTP create, join, start and private views',async()=>{
   const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -57,13 +79,17 @@ test('HTTP create, join, start and private views',async()=>{
   async function post(path,data){const r=await fetch(base+'/api/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});return {status:r.status,...await r.json()};}
   try {
     const health=await fetch(base+'/health'); assert.equal(health.status,200);
+    const rules=await fetch(base+'/rules.js'); assert.equal(rules.status,200);
     const art=await fetch(base+'/cards/spades-13.svg'); assert.equal(art.status,200);
-    const a=await post('create',{name:'Alice',avatar:'😀',max:4,mode:'tournament',limit:100});
+    const a=await post('create',{name:'Alice',avatar:'😀',max:2,mode:'tournament',limit:100});
     const code=a.state.code;
     const b=await post('join',{code,name:'Bob',avatar:'😎'});
+    const left=await post('action',{code,token:b.token,action:'leave'});
+    assert.equal(left.left,true);
+    const c2=await post('join',{code,name:'Carol',avatar:'🦊'});
     const start=await post('action',{code,token:a.token,action:'start'});
     assert.equal(start.state.hand.length,13);assert.equal(start.state.secret,null);assert.equal(start.state.deck,undefined);
-    const other=await post('resume',{code,token:b.token});
+    const other=await post('resume',{code,token:c2.token});
     assert.notEqual(start.state.me,other.state.me);
     assert.equal(start.state.hand.some(c=>other.state.hand.some(d=>c.id===d.id)),false);
     const bad=await post('action',{code,token:b.token,action:'draw',source:'deck'});assert.equal(bad.status,400);

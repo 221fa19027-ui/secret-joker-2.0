@@ -133,3 +133,17 @@ main{width:min(1120px,calc(100% - 48px))}
   .hand{gap:0;padding:24px 14px 19px}
   .hand .playing{width:74px;height:104px;margin-right:-3px}
 }
+.wild-card{box-shadow:0 0 0 2px #f5d78a,0 6px 18px #e8bf6566}
+.wild-tag,.picked-tag{position:absolute;top:4px;font:800 10px system-ui;border-radius:6px;padding:1px 4px;z-index:3;pointer-events:none}
+.wild-tag{right:4px;background:#f5d78a;color:#17352c;box-shadow:0 1px 4px #0004}
+.picked-tag{left:4px;background:#28b681;color:#052218}
+.group{display:flex;flex-direction:column;justify-content:space-between;text-align:left;gap:6px}
+.group-top{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;font-weight:700;font-size:13px}
+.group-badge{font-size:11px;padding:2px 7px;border-radius:20px;background:#082c23;border:1px solid #d9b15350;color:var(--muted)}
+.group-pure{border-color:#5cde9e;background:#10443299}.group-pure .group-badge{color:#5cde9e;border-color:#5cde9e80}
+.group-valid{border-color:#f5d78a;background:#1b473599}.group-valid .group-badge{color:#f5d78a;border-color:#f5d78a80}
+.group-bad{border-color:#e06c75;background:#3a1f2480}.group-bad .group-badge{color:#ff9aa2;border-color:#e06c7580}
+.group-warn{border-color:#d9b153aa}.group-warn .group-badge{color:#f5d78a}
+.ready-pill{background:#185a3f;border-color:#5cde9e;color:#9ef3c5}
+.rules-list{margin:14px 0 0;padding-left:18px;display:grid;gap:10px;color:#dce8dc;font-size:14px}
+.rules-list strong{color:var(--gold)}
