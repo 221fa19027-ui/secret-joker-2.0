@@ -488,8 +488,8 @@ function renderRoom() {
   $('#reveal').onclick = () => safely(() => {
     let ids = [...selected];
     if (!ids.length) {
-      const pureIdx = mappedGroups.findIndex(g => g.length === 4 && meld(g, -1) === 'pure');
-      if (pureIdx >= 0) ids = groups[pureIdx];
+      const idx = mappedGroups.findIndex(g => g.length === 4 && ['pure', 'set'].includes(meld(g, -1)));
+      if (idx >= 0) ids = groups[idx];
     }
     return action('reveal', { ids });
   });
@@ -540,7 +540,7 @@ function showRulesModal() {
     <ul class="rules-list">
       <li><strong>Goal (4 + 3 + 3 + 3):</strong> Arrange 13 cards into four valid groups (one 4-card group and three 3-card groups), then discard your 14th card to Declare / Show.</li>
       <li><strong>Pure Sequence:</strong> Every declaration requires at least one pure sequence (consecutive cards of the same suit, no wildcards). Aces can be low (A-2-3) or high (Q-K-A), no wraparound.</li>
-      <li><strong>Secret Joker:</strong> One hidden card is set aside each round. On your turn after drawing, select a <strong>4-card</strong> pure sequence and click <em>Reveal Secret Joker</em> to make that rank wild for everyone.</li>
+      <li><strong>Secret Joker:</strong> One hidden card is set aside each round. On your turn after drawing, select a <strong>4-card</strong> pure sequence or 4-card set (same rank, all 4 suits) and click <em>Reveal Secret Joker</em> to make that rank wild for everyone.</li>
       <li><strong>Turn Flow:</strong> Draw from the deck or discard pile, then discard one card to end your turn. You cannot immediately discard the card you just picked from the discard pile.</li>
       <li><strong>Scoring:</strong> Number cards count face value, Aces &amp; face cards count 10, and revealed wildcards count 0. Lowest unmelded deadwood wins; in Tournaments, reaching the score limit eliminates you.</li>
     </ul>

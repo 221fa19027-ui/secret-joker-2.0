@@ -53,6 +53,10 @@ test('turn validation and 4-card reveal',()=>{
   reveal(room,p,[c(1).id,c(2).id,c(3).id,c(4).id]);assert.equal(room.revealed,true);
   assert.throws(()=>reveal(room,p,[c(1).id,c(2).id,c(3).id,c(4).id]));
   assert.throws(()=>reveal({...room,revealed:false},p,'not-an-array'));
+  // 4-card pure set (all 4 suits) also reveals Secret Joker
+  const pSet={id:'a',hand:[c(7,'♠'),c(7,'♥'),c(7,'♦'),c(7,'♣')]};
+  const setRoom={players:[pSet,q],turn:'a',phase:'action',revealed:false,secret:c(10)};
+  reveal(setRoom,pSet,pSet.hand.map(x=>x.id));assert.equal(setRoom.revealed,true);
   assert.throws(()=>declare(room,p,c(1).id,'bad-groups'));
   discardCard(room,p,c(1).id);assert.equal(room.turn,'b');
 });
