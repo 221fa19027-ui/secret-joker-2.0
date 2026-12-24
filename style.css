@@ -171,3 +171,16 @@ main{width:min(1120px,calc(100% - 48px))}
   .group-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .mini-card{width:38px;height:54px;margin-left:-13px}
 }
+.hand-block{display:inline-flex;flex-direction:column;gap:6px;padding:7px 9px 9px;margin-right:10px;border:1px solid rgba(232,191,101,.5);border-radius:14px;background:rgba(15,54,40,.88);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.hand-block.group-pure{border-color:#5cde9e;background:rgba(16,68,50,.9)}
+.hand-block.group-valid{border-color:#f5d78a}
+.hand-block.group-bad{border-color:#e06c75}
+.hand-block-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:700;color:var(--gold);padding:0 2px}
+.unblock-btn{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.12);color:var(--cream);font-size:13px;line-height:1;display:grid;place-items:center;padding:0}
+.unblock-btn:hover{background:#e06c75;color:#fff;transform:none}
+.hand-block-cards{display:flex;align-items:center}
+.hand-block-cards .playing{margin-right:-18px;transform:none!important;cursor:default}
+.hand-block-cards .playing:last-child{margin-right:0}
+.hand-block-cards .playing:hover{transform:none!important;z-index:auto}
+.blocked-card{opacity:.95}
+.pill.urgent{background:#5a1d24;border-color:#ff7b86;color:#ffd0d4;animation:pulse 1s infinite}

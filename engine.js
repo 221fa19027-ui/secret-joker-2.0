@@ -3,6 +3,7 @@ import { wild, meld, validGroups, points, deadwood } from './rules.js';
 
 export { wild, meld, validGroups, points, deadwood };
 
+export const TURN_MS = 60000;
 export const avatars = ['😀','😎','🤠','🥳','🦊','🐼','🐯','🐸','🐵','🐱','🐶','🦁','🐻','🐨','🐰','🐲','👾','🤖','⭐'];
 
 export function shuffle(a) {
@@ -45,6 +46,8 @@ export function startRound(room) {
   }
   room.discard.push(deck.pop());
   room.picked = null;
+  room.turnStartedAt = Date.now();
+  room.turnDeadline = room.turnStartedAt + TURN_MS;
 }
 
 export function nextTurn(room) {
@@ -55,6 +58,24 @@ export function nextTurn(room) {
   room.turn = room.players[i].id;
   room.phase = 'draw';
   room.picked = null;
+  room.turnStartedAt = Date.now();
+  room.turnDeadline = room.turnStartedAt + TURN_MS;
+}
+
+export function autoTurn(room) {
+  if (!['draw', 'action'].includes(room.phase)) return false;
+  const turn = room.players.find(p => p.id === room.turn);
+  if (!turn || turn.out) return false;
+  if (room.phase === 'draw') {
+    if (room.deck.length || room.discard.length > 1) drawCard(room, turn, 'deck');
+    else if (room.discard.length) drawCard(room, turn, 'discard');
+  }
+  const card = turn.hand.find(c => c.id !== room.picked);
+  if (card) {
+    discardCard(room, turn, card.id);
+    return true;
+  }
+  return false;
 }
 
 export function drawCard(room, p, source) {

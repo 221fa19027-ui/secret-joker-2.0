@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDeck, meld, validGroups, deadwood, points, startRound, drawCard, discardCard, reveal, declare, leaveRoom } from './engine.js';
+import { makeDeck, meld, validGroups, deadwood, points, startRound, drawCard, discardCard, reveal, declare, leaveRoom, autoTurn, TURN_MS } from './engine.js';
 import { createServer } from './server.js';
 import { faceArt, backArt, jokerArt } from './card-art.js';
 const c=(rank,suit='♠',deckIndex=0)=>({rank,suit,deckIndex,id:deckIndex+'-'+suit+'-'+rank});
@@ -73,6 +73,18 @@ test('leaveRoom handles lobby host transfer and active game turn advance',()=>{
   assert.equal(game.phase,'summary');
   assert.equal(game.summary.winner,'c');
 });
+test('1-minute turn timer and autoTurn advance turn cleanly',()=>{
+  assert.equal(TURN_MS,60000);
+  const p1={id:'a',hand:[],total:0,out:false}, p2={id:'b',hand:[],total:0,out:false};
+  const room={players:[p1,p2],round:0};
+  startRound(room);
+  assert.ok(room.turnDeadline>Date.now());
+  const prevDeadline=room.turnDeadline;
+  assert.equal(autoTurn(room),true);
+  assert.equal(room.turn,'b');
+  assert.equal(room.phase,'draw');
+  assert.ok(room.turnDeadline>=prevDeadline);
+});
 test('HTTP create, join, start and private views',async()=>{
   const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+server.address().port;
@@ -89,6 +101,7 @@ test('HTTP create, join, start and private views',async()=>{
     const c2=await post('join',{code,name:'Carol',avatar:'🦊'});
     const start=await post('action',{code,token:a.token,action:'start'});
     assert.equal(start.state.hand.length,13);assert.equal(start.state.secret,null);assert.equal(start.state.deck,undefined);
+    assert.ok(start.state.gameStartedAt>0);assert.ok(start.state.turnDeadline>Date.now());
     const other=await post('resume',{code,token:c2.token});
     assert.notEqual(start.state.me,other.state.me);
     assert.equal(start.state.hand.some(c=>other.state.hand.some(d=>c.id===d.id)),false);

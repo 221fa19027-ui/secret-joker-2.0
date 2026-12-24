@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomInt, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { avatars, startRound, drawCard, discardCard, reveal, declare, leaveRoom } from './engine.js';
+import { avatars, startRound, drawCard, discardCard, reveal, declare, leaveRoom, autoTurn } from './engine.js';
 
 const rooms=new Map();
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -18,6 +18,7 @@ function player(body) {
 }
 function view(r,p) {
   return {code:r.code,revision:r.revision||0,matchId:r.matchId,mode:r.mode,max:r.max,limit:r.limit,host:r.host,phase:r.phase,round:r.round,turn:r.turn,
+    gameStartedAt:r.gameStartedAt||null,turnDeadline:r.turnDeadline||null,serverNow:Date.now(),
     revealed:r.revealed||false,secret:r.revealed?r.secret:null,discard:r.discard?.at(-1)||null,discardCount:r.discard?.length||0,
     deckCount:r.deck?.length||0,canDrawDeck:!!(r.deck?.length||r.discard?.length>1),
     players:r.players.map(q=>({id:q.id,name:q.name,avatar:q.avatar,count:q.hand.length,total:q.total,out:q.out,online:q.connections.size>0})),
@@ -72,11 +73,11 @@ return http.createServer(async(req,res)=>{
         if(r.host!==p.id || !['lobby','summary'].includes(r.phase)) throw Error('Only the host can start');
         if(r.players.filter(q=>!q.out).length<2) throw Error('Need at least two players');
         if(r.phase==='summary' && r.summary?.champion) throw Error('Tournament complete');
-        if(r.phase==='lobby') r.matchId=randomUUID();
+        if(r.phase==='lobby') { r.matchId=randomUUID(); r.gameStartedAt=Date.now(); }
         startRound(r);
       } else if(b.action==='lobby') {
         if(r.host!==p.id||r.phase!=='summary') throw Error('Only the host can return to lobby');
-        r.phase='lobby'; r.round=0; r.summary=null; r.revealed=false;
+        r.phase='lobby'; r.round=0; r.summary=null; r.revealed=false; r.gameStartedAt=null; r.turnDeadline=null;
         for(const q of r.players) {q.hand=[]; q.total=0; q.out=false; q.roundPoints=0;}
       } else if(b.action==='draw') drawCard(r,p,b.source);
       else if(b.action==='discard') discardCard(r,p,b.id);
@@ -116,16 +117,12 @@ if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]) {
       if(host?.awaySince && now-host.awaySince>30000 && online.length) {
         r.host=online[0].id;changed=true;
       }
-      const turn=r.players.find(p=>p.id===r.turn);
-      if(online.length && turn?.awaySince && now-turn.awaySince>90000 && ['draw','action'].includes(r.phase)) {
+      if(online.length && ['draw','action'].includes(r.phase) && r.turnDeadline && now>=r.turnDeadline) {
         try {
-          if(r.phase==='draw') drawCard(r,turn,'deck');
-          const card=turn.hand.find(c=>c.id!==r.picked);
-          if(card) discardCard(r,turn,card.id);
-          changed=true;
+          if(autoTurn(r)) changed=true;
         } catch {}
       }
       if(changed) broadcast(r);
     }
-  },5000).unref();
+  },1000).unref();
 }

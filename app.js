@@ -14,7 +14,7 @@ const profile = get('profile', { name: '', avatar: '😀' });
 const prefs = get('prefs', { sound: true, volume: .35, vibration: false });
 let history = get('history', []), state = null, session = null, stream = null, mode = 'normal', sub = '';
 let selected = new Set(), groups = [[],[],[],[]], order = [], lastPhase = '', lastRound = 0;
-let toastTimer, audio, animateDeal = false, animateReveal = false, animatedSummary = '';
+let toastTimer, audio, animateDeal = false, animateReveal = false, animatedSummary = '', clockOffset = 0, clockInterval = null;
 let invite = new URLSearchParams(location.search).get('room')?.toUpperCase() || '';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -58,6 +58,8 @@ function historyHTML() {
 
 function home() {
   state = null;
+  clearInterval(clockInterval);
+  clockInterval = null;
   document.title = baseTitle;
   $('#app').innerHTML = `
   <section class="lobby-hero"><div class="hero-copy"><div class="eyebrow">♠ THE PRIVATE CARD TABLE ♠</div>
@@ -176,6 +178,7 @@ function accept(s) {
   if (prev && prev.phase !== s.phase) sound(s.phase === 'summary' ? 740 : 480);
   else if (nowMine && !prevMine) sound(620);
   document.title = nowMine ? '🔔 Your Turn · Secret Joker' : baseTitle;
+  if (s.serverNow) clockOffset = s.serverNow - Date.now();
   state = s;
   lastRound = s.round;
   lastPhase = s.phase;
@@ -273,6 +276,39 @@ function groupStatus(gCards, needLen, wildRank) {
   return { label: 'Invalid ✗', cls: 'group-bad' };
 }
 
+function fmtDuration(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
+}
+
+function updateTimers() {
+  const s = state;
+  if (!s) return;
+  const now = Date.now() + clockOffset;
+  const turnEl = $('#turn-timer');
+  if (turnEl) {
+    if (['draw', 'action'].includes(s.phase) && s.turnDeadline) {
+      const rem = Math.max(0, s.turnDeadline - now);
+      turnEl.textContent = `⏱ ${fmtDuration(rem)}`;
+      turnEl.classList.toggle('urgent', rem <= 15000);
+      turnEl.hidden = false;
+    } else {
+      turnEl.hidden = true;
+    }
+  }
+  const gameEl = $('#game-timer');
+  if (gameEl) {
+    if (s.gameStartedAt) {
+      const started = new Date(s.gameStartedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      gameEl.textContent = `🕒 Started ${started} · ${fmtDuration(now - s.gameStartedAt)}`;
+      gameEl.hidden = false;
+    } else {
+      gameEl.hidden = true;
+    }
+  }
+}
+
 function renderRoom() {
   const s = state;
   if (!s) return;
@@ -291,22 +327,30 @@ function renderRoom() {
   const wildRank = s.revealed && s.secret ? s.secret.rank : -1;
   const mappedGroups = groups.map(g => g.map(id => cards.get(id)).filter(Boolean));
   const readyToDeclare = validGroups(mappedGroups, wildRank);
-  const selectedWildCount = [...selected].filter(id => { const c = cards.get(id); return c && wildRank > 0 && wild(c, wildRank); }).length;
+  const groupedIds = new Set(groups.flat());
+  const looseOrder = order.filter(id => !groupedIds.has(id));
 
-  $('#app').innerHTML = `<section class="table-felt"><div class="room-header"><div><div class="eyebrow">PRIVATE CARD TABLE</div><h2>Round ${s.round}${wildRank > 0 ? ` · Wild: ${rankName(wildRank)}` : ''}</h2></div><div class="actions"><span class="pill">${mine ? 'Your turn' : 'Waiting for turn'}</span><button class="utility" id="leave">Leave table</button></div></div>
+  function renderCardBtn(id, i, locked = false) {
+    const c = cards.get(id);
+    const group = groups.findIndex(g => g.includes(id));
+    const isWild = wildRank > 0 && wild(c, wildRank);
+    const isPicked = s.picked === id;
+    return `<button ${locked ? 'disabled' : 'draggable="true"'} data-card="${id}" style="--i:${i}" class="playing ${cardClass(c)} ${!locked && selected.has(id) ? 'selected' : ''} ${isWild ? 'wild-card' : ''} ${locked ? 'blocked-card' : ''}" aria-label="${rankName(c.rank)} ${c.suit}${isWild ? ' Wildcard' : ''}${isPicked ? ' Just picked' : ''}${locked ? ' Locked in group' : ''}">${cardHTML(c)}${isWild ? '<span class="wild-tag" title="Wildcard">★</span>' : ''}${isPicked ? '<span class="picked-tag" title="Cannot discard this turn">NEW</span>' : ''}${group >= 0 && !locked ? `<span class="group-tag">${group + 1}</span>` : ''}</button>`;
+  }
+
+  $('#app').innerHTML = `<section class="table-felt"><div class="room-header"><div><div class="eyebrow">PRIVATE CARD TABLE</div><h2>Round ${s.round}${wildRank > 0 ? ` · Wild: ${rankName(wildRank)}` : ''}</h2></div><div class="actions"><span class="pill" id="game-timer"></span><span class="pill" id="turn-timer">⏱ 1:00</span><span class="pill">${mine ? 'Your turn' : 'Waiting for turn'}</span><button class="utility" id="leave">Leave table</button></div></div>
   <div class="players">${playerPills(s)}</div>
   <div class="table-center">
   <div class="pile"><button class="playing back-card ${s.deckCount > 1 ? 'deck-stack' : ''}" id="draw-deck" ${!(mine && s.phase === 'draw' && s.canDrawDeck) ? 'disabled' : ''}>${backArt()}</button><span>Draw Pile · ${s.deckCount}</span></div>
   <div class="pile"><button class="playing ${cardClass(s.discard)} ${s.discardCount > 1 ? 'deck-stack' : ''}" id="draw-discard" ${!(mine && s.phase === 'draw' && s.discard) ? 'disabled' : ''}>${cardHTML(s.discard)}</button><span>Discard Pile · ${s.discardCount ?? (s.discard ? 1 : 0)}</span></div>
   <div class="pile"><div class="playing ${s.revealed ? (animateReveal ? 'flip ' : '') + cardClass(s.secret) : 'back-card'}">${s.revealed ? cardHTML(s.secret) : backArt()}</div><span>Secret Joker</span></div></div>
-  <div class="panel-heading"><div><h3>Your hand</h3><p class="muted">${can ? 'Select cards to group, reveal or discard.' : mine && s.phase === 'draw' ? 'Draw a card to begin your turn.' : 'Arrange your cards while you wait.'}</p></div>${readyToDeclare ? '<span class="pill ready-pill">✓ 4+3+3+3 Ready</span>' : ''}</div>
-  <div class="hand ${animateDeal ? 'dealing' : ''}">${order.map((id, i) => {
-    const c = cards.get(id);
-    const group = groups.findIndex(g => g.includes(id));
-    const isWild = wildRank > 0 && wild(c, wildRank);
-    const isPicked = s.picked === id;
-    return `<button draggable="true" data-card="${id}" style="--i:${i}" class="playing ${cardClass(c)} ${selected.has(id) ? 'selected' : ''} ${isWild ? 'wild-card' : ''} ${group >= 0 ? 'in-group' : ''}" aria-label="${rankName(c.rank)} ${c.suit}${isWild ? ' Wildcard' : ''}${isPicked ? ' Just picked' : ''}">${cardHTML(c)}${isWild ? '<span class="wild-tag" title="Wildcard">★</span>' : ''}${isPicked ? '<span class="picked-tag" title="Cannot discard this turn">NEW</span>' : ''}${group >= 0 ? `<span class="group-tag">${group + 1}</span>` : ''}</button>`;
-  }).join('')}</div>
+  <div class="panel-heading"><div><h3>Your hand</h3><p class="muted">${can ? 'Grouped cards lock together as blocks. Select loose cards to group, reveal, or discard.' : mine && s.phase === 'draw' ? 'Draw a card to begin your turn.' : 'Arrange your cards while you wait.'}</p></div>${readyToDeclare ? '<span class="pill ready-pill">✓ 4+3+3+3 Ready</span>' : ''}</div>
+  <div class="hand ${animateDeal ? 'dealing' : ''}">${groups.map((g, gi) => {
+    const gCards = mappedGroups[gi];
+    if (!gCards.length) return '';
+    const st = groupStatus(gCards, gi === 0 ? 4 : 3, wildRank);
+    return `<div class="hand-block ${st.cls}" data-unlock="${gi}" title="Tap × to unlock this group"><div class="hand-block-bar"><span>G${gi + 1} · ${st.label}</span><button type="button" class="unblock-btn" data-unblock="${gi}" aria-label="Unlock Group ${gi + 1}">×</button></div><div class="hand-block-cards">${gCards.map((c, idx) => renderCardBtn(c.id, idx, true)).join('')}</div></div>`;
+  }).join('')}${looseOrder.map((id, i) => renderCardBtn(id, i, false)).join('')}</div>
   <div class="actions"><button class="utility" id="sort-rank">Sort by rank</button><button class="utility" id="sort-suit">Sort by suit</button><button class="utility" id="sort-groups">Sort by groups</button><button class="utility" id="left">← Move</button><button class="utility" id="right">Move →</button><button class="utility" id="clear">Clear selection</button></div>
   <h3 style="margin-top:18px">Table Melds · 4 + 3 + 3 + 3</h3><div class="group-grid">${groups.map((g, i) => {
     const needLen = i === 0 ? 4 : 3;
@@ -317,15 +361,25 @@ function renderRoom() {
       return `<div class="playing mini-card ${cardClass(c)} ${isWild ? 'wild-card' : ''}" style="--gi:${idx}" title="${rankName(c.rank)} ${c.suit}">${cardHTML(c)}${isWild ? '<span class="wild-tag">★</span>' : ''}</div>`;
     }).join('') : `<div class="group-empty">Select ${needLen} cards, then tap</div>`}</div></button>`;
   }).join('')}</div>
-  <div class="actions"><button class="primary" id="discard" ${!can ? 'disabled' : ''}>Discard</button><button class="utility" id="reveal" ${!can || s.revealed ? 'disabled' : ''}>Reveal Secret Joker</button><button class="primary" id="declare" ${!can ? 'disabled' : ''}>Declare / Show${selectedWildCount ? '' : ''}</button></div></section>`;
+  <div class="actions"><button class="primary" id="discard" ${!can ? 'disabled' : ''}>Discard</button><button class="utility" id="reveal" ${!can || s.revealed ? 'disabled' : ''}>Reveal Secret Joker</button><button class="primary" id="declare" ${!can ? 'disabled' : ''}>Declare / Show</button></div></section>`;
 
   animateDeal = false;
   animateReveal = false;
+  updateTimers();
+  if (!clockInterval) clockInterval = setInterval(updateTimers, 1000);
   $('#leave').onclick = () => leaveRoomClient();
   $('#draw-deck').onclick = () => safely(() => action('draw', { source: 'deck' }));
   $('#draw-discard').onclick = () => safely(() => action('draw', { source: 'discard' }));
 
-  document.querySelectorAll('[data-card]').forEach(b => {
+  document.querySelectorAll('[data-unblock]').forEach(btn => btn.onclick = e => {
+    e.stopPropagation();
+    const gi = Number(btn.dataset.unblock);
+    groups[gi] = [];
+    toast(`Unlocked Group ${gi + 1}`);
+    renderRoom();
+  });
+
+  document.querySelectorAll('[data-card]:not(:disabled)').forEach(b => {
     b.onclick = () => {
       const id = b.dataset.card;
       selected.has(id) ? selected.delete(id) : selected.add(id);
@@ -357,6 +411,8 @@ function renderRoom() {
     }
     if (chosen.length > max) { toast('Too many cards for this group'); return; }
     groups = groups.map((g, j) => j === i ? chosen : g.filter(id => !selected.has(id)));
+    const grouped = groups.flat();
+    order = [...grouped, ...order.filter(id => !grouped.includes(id))];
     selected.clear();
     sound(550);
     renderRoom();
@@ -388,7 +444,14 @@ function renderRoom() {
     if (id === s.picked) throw Error('Cannot discard the card just picked from discard');
     return action('discard', { id });
   });
-  $('#reveal').onclick = () => safely(() => action('reveal', { ids: [...selected] }));
+  $('#reveal').onclick = () => safely(() => {
+    let ids = [...selected];
+    if (!ids.length) {
+      const pureIdx = mappedGroups.findIndex(g => meld(g, -1) === 'pure');
+      if (pureIdx >= 0) ids = groups[pureIdx];
+    }
+    return action('reveal', { ids });
+  });
   $('#declare').onclick = () => safely(() => {
     if (selected.size !== 1) throw Error('Select the card to discard, then declare');
     return action('declare', { id: [...selected][0], groups });
