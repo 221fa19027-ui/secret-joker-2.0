@@ -23,21 +23,26 @@ test('deck scaling deals 13 unique cards per player',()=>{
     assert.ok(room.players.every(p=>p.hand.length===13));
   }
 });
-test('sequences, ace boundaries, sets and wildcards',()=>{
-  assert.equal(meld([c(1),c(2),c(3)],-1),'pure');
-  assert.equal(meld([c(12),c(13),c(1)],-1),'pure');
-  assert.equal(meld([c(13),c(1),c(2)],-1),null);
-  assert.equal(meld([c(4),c(6),c(9,'♥')],9),'impure');
+test('same-rank sets, duplicate suits allowed, sequences rejected, and wildcards',()=>{
+  // Sequences are not valid in Moddu Set (strictly matching ranks)
+  assert.equal(meld([c(1),c(2),c(3)],-1),null);
+  assert.equal(meld([c(12),c(13),c(1)],-1),null);
+  // Same-rank sets are valid regardless of suits (duplicate suits allowed)
   assert.equal(meld([c(7),c(7,'♥'),c(7,'♦')],-1),'set');
-  assert.equal(meld([c(7),c(7,'♥'),c(7,'♠',1)],-1),null);
+  assert.equal(meld([c(7),c(7,'♥'),c(7,'♠',1)],-1),'set');
+  assert.equal(meld([c(4),c(4,'♥'),c(4,'♦'),c(4,'♣')],-1),'set');
+  // Wildcard (Secret Joker) completes a 3-card set (e.g. two 10s + Secret Joker)
+  assert.equal(meld([c(10,'♠'),c(10,'♥'),c(9,'♦')],9),'impure');
+  assert.equal(meld([c(10,'♠'),c(8,'♥'),c(9,'♦')],9),null);
 });
 test('declaration and scoring',()=>{
-  const groups=[[c(1),c(2),c(3),c(4)],[c(5,'♥'),c(6,'♥'),c(7,'♥')],[c(8,'♦'),c(9,'♦'),c(10,'♦')],[c(11,'♣'),c(12,'♣'),c(13,'♣')]];
+  const groups=[[c(4,'♠'),c(4,'♥'),c(4,'♦'),c(4,'♣')],[c(5,'♠'),c(5,'♥'),c(5,'♦')],[c(8,'♠'),c(8,'♥'),c(8,'♦')],[c(11,'♠'),c(11,'♥'),c(11,'♦')]];
   assert.equal(validGroups(groups,-1),true);
   assert.equal(validGroups([groups[0],groups[1],groups[2],groups[2]],-1),false);
-  const setsOnly=[[c(2),c(2,'♥'),c(2,'♦'),c(2,'♣')],[c(5),c(5,'♥'),c(5,'♦')],[c(8),c(8,'♥'),c(8,'♦')],[c(11),c(11,'♥'),c(11,'♦')]];
-  assert.equal(validGroups(setsOnly,-1),true);
-  assert.equal(deadwood([c(2),c(3),c(4),c(13,'♥')],-1),10);
+  // Declaration with 2 natural 10s + Secret Joker (rank 9) in a 3-card set
+  const withWild=[[c(4,'♠'),c(4,'♥'),c(4,'♦'),c(4,'♣')],[c(10,'♠'),c(10,'♥'),c(9,'♦')],[c(8,'♠'),c(8,'♥'),c(8,'♦')],[c(11,'♠'),c(11,'♥'),c(11,'♦')]];
+  assert.equal(validGroups(withWild,9),true);
+  assert.equal(deadwood([c(2,'♠'),c(2,'♥'),c(2,'♦'),c(13,'♥')],-1),10);
   assert.equal(points(c(1),-1),10);assert.equal(points(c(8),8),0);
   const p={id:'a',hand:[...groups.flat(),c(10,'♥')],total:0},q={id:'b',hand:[c(13,'♥')],total:95},r={id:'c',hand:[c(5,'♦')],total:96};
   const room={players:[q,p,r],turn:'a',phase:'action',revealed:false,secret:c(8),discard:[],mode:'tournament',limit:100};
@@ -45,20 +50,19 @@ test('declaration and scoring',()=>{
   assert.equal(room.phase,'summary');assert.equal(q.total,105);assert.equal(q.out,true);assert.equal(room.summary.champion,'a');
   assert.deepEqual(room.summary.scores.map(s=>s.id),['a','c','b']);
 });
-test('turn validation and 4-card reveal',()=>{
-  const p={id:'a',hand:[c(1),c(2),c(3),c(4)]},q={id:'b',hand:[]};
+test('turn validation and 4-card set reveal',()=>{
+  const p={id:'a',hand:[c(1,'♠'),c(2,'♠'),c(3,'♠'),c(4,'♠'),c(4,'♥'),c(4,'♦'),c(4,'♣')]},q={id:'b',hand:[]};
   const room={players:[p,q],turn:'a',phase:'draw',deck:[c(8)],discard:[c(9)],secret:c(10)};
   assert.throws(()=>drawCard(room,q,'deck'));
   drawCard(room,p,'discard');assert.throws(()=>drawCard(room,p,'deck'));
   assert.throws(()=>discardCard(room,p,c(9).id));
-  assert.throws(()=>reveal(room,p,[c(1).id,c(2).id,c(3).id]));
-  reveal(room,p,[c(1).id,c(2).id,c(3).id,c(4).id]);assert.equal(room.revealed,true);
-  assert.throws(()=>reveal(room,p,[c(1).id,c(2).id,c(3).id,c(4).id]));
+  // 3-card set or 4-card sequence cannot reveal Secret Joker
+  assert.throws(()=>reveal(room,p,[c(4,'♠').id,c(4,'♥').id,c(4,'♦').id]));
+  assert.throws(()=>reveal(room,p,[c(1,'♠').id,c(2,'♠').id,c(3,'♠').id,c(4,'♠').id]));
+  // 4-card same-rank set reveals Secret Joker
+  reveal(room,p,[c(4,'♠').id,c(4,'♥').id,c(4,'♦').id,c(4,'♣').id]);assert.equal(room.revealed,true);
+  assert.throws(()=>reveal(room,p,[c(4,'♠').id,c(4,'♥').id,c(4,'♦').id,c(4,'♣').id]));
   assert.throws(()=>reveal({...room,revealed:false},p,'not-an-array'));
-  // 4-card pure set (all 4 suits) also reveals Secret Joker
-  const pSet={id:'a',hand:[c(7,'♠'),c(7,'♥'),c(7,'♦'),c(7,'♣')]};
-  const setRoom={players:[pSet,q],turn:'a',phase:'action',revealed:false,secret:c(10)};
-  reveal(setRoom,pSet,pSet.hand.map(x=>x.id));assert.equal(setRoom.revealed,true);
   assert.throws(()=>declare(room,p,c(1).id,'bad-groups'));
   discardCard(room,p,c(1).id);assert.equal(room.turn,'b');
 });
@@ -94,7 +98,7 @@ test('1-minute turn timer and autoTurn advance turn cleanly',()=>{
   assert.ok(room.turnDeadline>=prevDeadline);
 
   // autoTurn discards only an unmatched card and preserves matched melds
-  const matched=[c(2),c(3),c(4)];
+  const matched=[c(2,'♠'),c(2,'♥'),c(2,'♦')];
   const pSmart={id:'s1',hand:[...matched,c(12,'♥')],total:0,out:false};
   const pOther={id:'s2',hand:[c(5,'♦')],total:0,out:false};
   const smartRoom={players:[pSmart,pOther],turn:'s1',phase:'action',deck:[],discard:[],secret:c(9),revealed:false,picked:null};

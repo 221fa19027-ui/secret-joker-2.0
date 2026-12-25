@@ -8,17 +8,8 @@ export function meld(cards, rank) {
   }
   const natural = cards.filter(c => !wild(c, rank));
   if (!natural.length) return 'impure';
-  if (natural.every(c => c.rank === natural[0].rank) && new Set(natural.map(c => c.suit)).size === natural.length) {
+  if (natural.every(c => c.rank === natural[0].rank)) {
     return natural.length === cards.length ? 'set' : 'impure';
-  }
-  if (!natural.every(c => c.suit === natural[0].suit) || new Set(natural.map(c => c.rank)).size !== natural.length) {
-    return null;
-  }
-  for (let start = 1; start <= 14 - cards.length + 1; start++) {
-    if (start + cards.length - 1 > 14) continue;
-    if (natural.every(c => (c.rank >= start && c.rank < start + cards.length) || (c.rank === 1 && start + cards.length - 1 === 14))) {
-      return natural.length === cards.length ? 'pure' : 'impure';
-    }
   }
   return null;
 }
@@ -30,7 +21,7 @@ export function validGroups(groups, rank) {
     && groups.map(g => g.length).sort().join(',') === '3,3,3,4'
     && new Set(groups.flat().map(c => c?.id)).size === 13
     && groups.every(g => meld(g, rank))
-    && groups.some(g => ['pure', 'set'].includes(meld(g, rank)));
+    && groups.some(g => g.length === 4 && meld(g, rank) === 'set');
 }
 
 export function points(c, rank) {

@@ -115,10 +115,9 @@ export function discardCard(room, p, id) {
 export function reveal(room, p, ids) {
   if (room.turn !== p.id || room.phase !== 'action') throw Error('Draw first');
   if (room.revealed) throw Error('Secret Joker is already revealed');
-  if (!Array.isArray(ids) || ids.length !== 4) throw Error('Select a 4-card pure sequence or 4-card set to reveal Secret Joker');
+  if (!Array.isArray(ids) || ids.length !== 4) throw Error('Select a 4-card set of the same rank to reveal Secret Joker');
   const cards = ids.map(id => p.hand.find(c => c.id === id));
-  const kind = meld(cards, -1);
-  if (cards.some(c => !c) || !['pure', 'set'].includes(kind)) throw Error('Select a 4-card pure sequence or 4-card set to reveal Secret Joker');
+  if (cards.some(c => !c) || meld(cards, -1) !== 'set') throw Error('Select a 4-card set of the same rank to reveal Secret Joker');
   room.revealed = true;
 }
 

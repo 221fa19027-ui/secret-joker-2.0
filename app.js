@@ -532,7 +532,7 @@ function renderRoom() {
     }
     const chosenCards = chosen.map(id => cards.get(id)).filter(Boolean);
     if (!meld(chosenCards, wildRank)) {
-      toast('Selected cards must match (valid sequence or set)');
+      toast('Selected cards must share the same rank (or use a Secret Joker)');
       return;
     }
     groups = groups.map((g, j) => j === i ? chosen : g.filter(id => !selected.has(id)));
@@ -572,7 +572,7 @@ function renderRoom() {
   $('#reveal').onclick = () => safely(() => {
     let ids = [...selected];
     if (!ids.length) {
-      const idx = mappedGroups.findIndex(g => g.length === 4 && ['pure', 'set'].includes(meld(g, -1)));
+      const idx = mappedGroups.findIndex(g => g.length === 4 && meld(g, -1) === 'set');
       if (idx >= 0) ids = groups[idx];
     }
     return action('reveal', { ids });
@@ -624,9 +624,9 @@ function showRulesModal() {
       <button type="button" class="utility close-btn" id="close-rules" aria-label="Close rules">${svgIcon('x', 15)} Close</button>
     </div>
     <ul class="rules-list">
-      <li><strong>Goal (4 + 3 + 3 + 3):</strong> Arrange 13 cards into four valid groups—one 4-card group and three 3-card groups—then discard your 14th card to <strong>Declare / Show</strong>.</li>
-      <li><strong>Required Pure Group:</strong> Every valid declaration must contain at least one natural (no-wildcard) group: a <strong>Pure sequence</strong> (consecutive cards of the same suit) or a <strong>Pure set</strong> (3 or 4 cards of the same rank in different suits).</li>
-      <li><strong>Secret Joker Reveal:</strong> One hidden card is set aside each round. On your turn after drawing, select a valid 4-card pure sequence or 4-card set (same rank, all four suits) and click <strong>Reveal Secret Joker</strong> to expose it and make that rank wild for all players.</li>
+      <li><strong>Goal (4 + 3 + 3 + 3):</strong> Arrange 13 cards into four same-rank sets—one 4-card set and three 3-card sets—then discard your 14th card to <strong>Declare / Show</strong>. Suits do not matter and duplicate suits are allowed.</li>
+      <li><strong>Phase 1 — Reveal Secret Joker:</strong> Form one valid 4-card set of the same rank (e.g., four 4s of any suits) and click <strong>Reveal Secret Joker</strong> to expose the hidden card and make its rank wild for all players.</li>
+      <li><strong>Phase 2 — Complete 3-Card Sets:</strong> Once revealed, complete the remaining three 3-card sets using three cards of the same rank (any suits) or two cards of the same rank paired with a Secret Joker (e.g., two 10s + one Secret Joker).</li>
       <li><strong>Turn Flow:</strong> Draw one card from the deck or discard pile, then discard one card to end your turn. You cannot immediately discard the exact card you just picked up from the discard pile.</li>
       <li><strong>Scoring &amp; Tournament Elimination:</strong> Number cards count face value; Aces and face cards (J, Q, K) count 10 points; revealed wildcards count 0. Lowest unmelded deadwood wins the round. In Tournament mode (2–20 players, default limit 100), players reaching the cumulative score limit are eliminated.</li>
     </ul>
