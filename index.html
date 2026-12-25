@@ -4,16 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#09261f">
-  <title>Secret Joker · Private Card Table</title>
+  <title>Secret Joker 2.0 · Private Card Table</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-icon">🃏</span><div><strong>Secret Joker</strong><small>Private multiplayer · 4 + 3 + 3 + 3</small></div></div>
-    <div class="actions"><button id="rules-btn" class="outline">? Rules</button><button id="fullscreen" class="outline">⛶ Full screen</button></div>
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="12" height="17" rx="2"/><path d="M16 7h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-1"/><path d="M10 9.5c1.5-2 4 .5 0 4-4-3.5-1.5-6 0-4Z" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <div>
+        <strong>Secret Joker <span class="version-badge">2.0</span></strong>
+        <small>Private multiplayer · 4 + 3 + 3 + 3</small>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="rules-btn" class="outline"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg> Rules</button>
+      <button id="fullscreen" class="outline"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg> Full screen</button>
+    </div>
   </header>
+  <div id="conn-banner" class="conn-banner" hidden role="status" aria-live="polite"></div>
   <main id="app"></main>
-  <footer>Custom house-rule game · No real-money gambling</footer>
+  <footer>Secret Joker 2.0 · Custom house-rule game · No real-money gambling</footer>
   <div id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="/app.js"></script>
 </body>
